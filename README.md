@@ -65,3 +65,11 @@ Only the selected file pair is opened for comparison. Switching files, changing 
 Open **Watermark PDF**, choose a PDF, and enter up to 80 characters of Latin text. Choose one of nine positions, a text size from 8–120 points, a color, and opacity from 5–100%. The watermark is applied to every page and aligned to its visible crop box, including pages rotated by 90, 180 or 270 degrees. Long text shrinks to stay inside each page. Changing a setting invalidates the previous download; process the document again to export the new style. Image watermarks and custom fonts are not included.
 
 `npm test` covers watermark validation, placement on rotated/cropped pages, long-text fitting and PDF color/opacity operators. `node scripts/watermark-check.mjs` verifies the controls and exported PDF in Chromium; adjust the browser executable path for your machine.
+
+## Full-page workspace
+
+Choose a tool from the home grid to open its workspace. Desktop uses a left tool rail, a central document area and a right settings panel. On smaller screens the tool rail scrolls horizontally and settings stack above the documents. Process and download actions remain visible in the bottom bar while the workspace content scrolls.
+
+Switching tools in the rail keeps compatible files and resets tool-specific settings and results. **All tools** or Escape returns to the home grid; closing releases previews. Read-only original-page thumbnails are also available for Watermark, Rotate, Page Numbers and PDF to JPG. These original previews do not show edits before export.
+
+`node scripts/workspace-check.mjs` checks the layout, file retention, persistent controls, download invalidation, keyboard exit and narrow-screen layouts.
