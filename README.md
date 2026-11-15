@@ -68,8 +68,12 @@ Open **Watermark PDF**, choose a PDF, and enter up to 80 characters of Latin tex
 
 ## Full-page workspace
 
-Choose a tool from the home grid to open its workspace. Desktop uses a left tool rail, a central document area and a right settings panel. On smaller screens the tool rail scrolls horizontally and settings stack above the documents. Process and download actions remain visible in the bottom bar while the workspace content scrolls.
+Choose a quick-start action or a tool from the dashboard directory to open the workbench. Desktop uses horizontal tool navigation, a left file/settings desk and a large document canvas on the right. On smaller screens the tool ribbon scrolls horizontally and controls stack above the documents. Process and download actions remain visible in the bottom bar while content scrolls.
 
-Switching tools in the rail keeps compatible files and resets tool-specific settings and results. **All tools** or Escape returns to the home grid; closing releases previews. Read-only original-page thumbnails are also available for Watermark, Rotate, Page Numbers and PDF to JPG. These original previews do not show edits before export.
+Switching tools in the ribbon keeps compatible files and resets tool-specific settings and results. **All tools** or Escape returns to the home grid; closing releases previews. Read-only original-page thumbnails are also available for Watermark, Rotate, Page Numbers and PDF to JPG. These original previews do not show edits before export.
 
 `node scripts/workspace-check.mjs` checks the layout, file retention, persistent controls, download invalidation, keyboard exit and narrow-screen layouts.
+
+## Dashboard layout
+
+The home dashboard provides quick starts for Merge, Compress and Organize, followed by a task-filtered tool directory with search. Categories appear vertically beside the desktop directory and horizontally on mobile; mobile tools use compact rows. The top navigation links to the directory and three-step process. Tangerine accents, dark navigation bars and a dotted document canvas distinguish the dashboard from the processing workbench.
