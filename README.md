@@ -24,7 +24,7 @@ Open http://localhost:5173. The deployable static site is `dist/`; serve it over
 - Rotate all pages
 - Extract or remove selected page ranges using thumbnails or typed ranges
 - Visually organize pages: drag to reorder, rotate or remove individual pages, and reset to the original layout. Arrow buttons support keyboard and touch use.
-- Text watermarks
+- Text watermarks with nine positions, size, color and opacity controls
 - Page numbering
 
 Files are limited to 50 MB each. Password-protected PDFs must be unlocked first. Image compression converts pages to JPEG, removing selectable text, forms, links and vector detail. Lossless optimization may not reduce an already optimized PDF. Compression returns the original when the result would be larger. Watermarks support Latin text through the standard Helvetica font. Large documents may require substantial browser memory.
@@ -59,3 +59,9 @@ Duplicate filenames receive numbered suffixes. Already optimized files retain th
 After compression finishes, click **Compare** beside any successful result to view its original and output pages. The panel displays size savings (or **original kept** when no smaller output was available), matched previous/next page controls, and zoom up to 200%. Scroll positions stay synchronized between the two previews; on narrow screens they stack vertically. Downloads remain available independently of preview rendering.
 
 Only the selected file pair is opened for comparison. Switching files, changing settings, removing inputs or closing the workspace releases its PDF workers and clears stale previews. Preview rendering is local and does not upload documents. For image-based compression, inspect text and fine details before downloading; previews do not restore selectable text, forms or links.
+
+## Custom text watermarks
+
+Open **Watermark PDF**, choose a PDF, and enter up to 80 characters of Latin text. Choose one of nine positions, a text size from 8–120 points, a color, and opacity from 5–100%. The watermark is applied to every page and aligned to its visible crop box, including pages rotated by 90, 180 or 270 degrees. Long text shrinks to stay inside each page. Changing a setting invalidates the previous download; process the document again to export the new style. Image watermarks and custom fonts are not included.
+
+`npm test` covers watermark validation, placement on rotated/cropped pages, long-text fitting and PDF color/opacity operators. `node scripts/watermark-check.mjs` verifies the controls and exported PDF in Chromium; adjust the browser executable path for your machine.
