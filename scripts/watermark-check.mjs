@@ -6,7 +6,7 @@ const doc=await pdf.PDFDocument.create();doc.addPage([400,550]);doc.addPage([400
 const browser=await chromium.launch({executablePath:'/home/durga/.cache/ms-playwright/chromium-1248/chrome-linux64/chrome',headless:true,args:['--no-sandbox']});
 try{
  const page=await browser.newPage({viewport:{width:1440,height:1100}}),errors=[];page.on('pageerror',e=>errors.push(e.message));
- await page.goto('http://localhost:5173');await page.locator('[data-tool="watermark"]').click();
+ await page.goto('http://localhost:5173/app.html');await page.locator('[data-tool="watermark"]').click();
  await page.locator('#files').setInputFiles({name:'watermark-test.pdf',mimeType:'application/pdf',buffer:Buffer.from(await doc.save())});
  await page.locator('#text').fill('REVIEW COPY');await page.getByLabel('Position',{exact:true}).selectOption('bottom-right');
  await page.getByLabel('Text size (pt)',{exact:true}).fill('32');

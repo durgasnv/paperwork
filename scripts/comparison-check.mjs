@@ -7,7 +7,7 @@ const two=await fixture(2),three=await fixture(3);
 const browser=await chromium.launch({executablePath:'/home/durga/.cache/ms-playwright/chromium-1248/chrome-linux64/chrome',headless:true,args:['--no-sandbox']});
 try{
  const page=await browser.newPage({viewport:{width:1440,height:1100}}),errors=[];page.on('pageerror',e=>errors.push(e.message));
- await page.goto('http://localhost:5173');
+ await page.goto('http://localhost:5173/app.html');
  for(const quality of ['lossless','balanced','strong']){
   await page.locator('[data-tool="compress"]').click();
   await page.locator('#files').setInputFiles({name:'comparison.pdf',mimeType:'application/pdf',buffer:two});
