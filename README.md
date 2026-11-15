@@ -17,12 +17,13 @@ Open http://localhost:5173. The deployable static site is `dist/`; serve it over
 ## Tools
 
 - Merge PDFs, with file ordering controls
-- Split selected pages into one PDF or individual PDFs in a ZIP
+- Split selected pages into one PDF or individual PDFs in a ZIP, with selectable thumbnails
 - Compress with lossless optimization, balanced or strong image compression
 - PNG/JPG to PDF, with A4 or image-sized pages
 - PDF pages to JPG in a ZIP
 - Rotate all pages
-- Extract or remove selected page ranges
+- Extract or remove selected page ranges using thumbnails or typed ranges
+- Visually organize pages: drag to reorder, rotate or remove individual pages, and reset to the original layout. Arrow buttons support keyboard and touch use.
 - Text watermarks
 - Page numbering
 
@@ -40,3 +41,9 @@ Public reference pages inspected on November 7, 2026:
 - https://www.ilovepdf.com/compress_pdf — compression levels
 
 REA was not available among the connected tools in this environment; public web inspection was used. This implementation does not claim access to iLovePDF’s internal algorithms, and does not implement Office conversion, OCR, signatures or password security.
+
+## Page previews and organization
+
+Open **Organize PDF**, choose a PDF, then drag its page cards to reorder them. Use the arrow buttons as an alternative to dragging, the rotate button for 90-degree clockwise turns, and the remove button to omit a page. Download the arranged PDF when ready. Reset restores every page and its original order and rotation. At least one page must remain.
+
+Split, Extract, and Remove show selectable page previews synchronized with the page-range input. Highlighted pages are the pages to include (Split/Extract) or discard (Remove). Thumbnails render as they come into view to limit memory use. Preview errors are shown without uploading the file anywhere.
