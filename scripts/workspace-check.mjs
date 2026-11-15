@@ -6,11 +6,23 @@ const content=Buffer.from(await doc.save());
 const browser=await chromium.launch({executablePath:'/home/durga/.cache/ms-playwright/chromium-1248/chrome-linux64/chrome',headless:true,args:['--no-sandbox']});
 try{
  const page=await browser.newPage({viewport:{width:1440,height:1000}}),errors=[];page.on('pageerror',e=>errors.push(e.message));
- await page.goto('http://localhost:5173');await page.locator('[data-tool="organize"]').click();
+ await page.goto('http://localhost:5173');
+ for(const width of [320,390,768,1440]){
+  await page.setViewportSize({width,height:1000});
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),`Dashboard overflow at ${width}`);
+  if(width===1440)await page.screenshot({path:'/tmp/paperwork-dashboard-desktop.png',fullPage:true});
+  if(width===390)await page.screenshot({path:'/tmp/paperwork-dashboard-mobile.png',fullPage:true});
+ }
+ await page.locator('[data-filter="Organize"]').click();assert.equal(await page.locator('.card').count(),5);
+ await page.locator('#search').fill('watermark');assert.equal(await page.locator('#empty').isVisible(),true);
+ await page.locator('[data-filter="All tools"]').click();assert.equal(await page.locator('.card').count(),1);
+ await page.locator('#search').fill('');assert.equal(await page.locator('.card').count(),11);
+ await page.locator('[data-launch="compress"]').click();assert.equal(await page.locator('#toolTitle').textContent(),'Compress PDF');await page.locator('#close').click();
+ await page.locator('[data-launch="organize"]').click();
  await page.locator('#files').setInputFiles({name:'ideas.pdf',mimeType:'application/pdf',buffer:content});
  await page.getByRole('button',{name:'Move page 2 earlier',exact:true}).waitFor();
  await page.locator('.page-tile[data-index="0"] .thumbnail-note').waitFor({state:'hidden'});
- const layout=await page.evaluate(()=>{const rect=s=>document.querySelector(s).getBoundingClientRect();const dialog=rect('#workspace'),stage=rect('#document-stage'),settings=rect('.workspace-settings'),actions=rect('.workspace-actions');return {width:dialog.width,height:dialog.height,vw:innerWidth,vh:innerHeight,columns:stage.right<=settings.left+1,footer:actions.bottom<=innerHeight+1};});
+ const layout=await page.evaluate(()=>{const rect=s=>document.querySelector(s).getBoundingClientRect();const dialog=rect('#workspace'),stage=rect('#document-stage'),settings=rect('.workspace-settings'),actions=rect('.workspace-actions');return {width:dialog.width,height:dialog.height,vw:innerWidth,vh:innerHeight,columns:settings.right<=stage.left+1,footer:actions.bottom<=innerHeight+1};});
  assert.equal(layout.width,layout.vw);assert.equal(layout.height,layout.vh);assert.ok(layout.columns&&layout.footer);
  await page.screenshot({path:'/tmp/paperwork-workspace-desktop.png',fullPage:false});
  await page.locator('[data-workspace-tool="watermark"]').click();
