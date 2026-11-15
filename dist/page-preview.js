@@ -30,7 +30,7 @@ export function createPagePreview({root, getLibraries, onChange, onError}) {
     }catch{return new Set();}
   }
   function syncSelection(){
-    if(mode==='organize')return;
+    if(mode==='organize'||mode==='preview')return;
     const set=selected();
     grid.querySelectorAll('.page-select').forEach(b=>{
       const checked=set.has(Number(b.dataset.index));
@@ -83,6 +83,8 @@ export function createPagePreview({root, getLibraries, onChange, onError}) {
         tile.ondragend=()=>{dragIndex=undefined;tile.classList.remove('dragging');};
         tile.ondragover=e=>{e.preventDefault();e.dataTransfer.dropEffect='move';};
         tile.ondrop=e=>{e.preventDefault();e.stopPropagation();if(dragIndex===undefined||dragIndex===p.index)return;const from=state.findIndex(q=>q.index===dragIndex),to=state.indexOf(p);if(from<0)return;const [entry]=state.splice(from,1);state.splice(to,0,entry);dragIndex=undefined;render();change();};
+      }else if(mode==='preview'){
+        const label=document.createElement('strong');label.textContent=`Page ${p.index+1}`;tile.append(label);
       }else{
         const select=button(`Page ${p.index+1}`,`${mode==='remove'?'Remove':'Select'} page ${p.index+1}`,()=>{
           const set=selected();set.has(p.index)?set.delete(p.index):set.add(p.index);
@@ -91,13 +93,13 @@ export function createPagePreview({root, getLibraries, onChange, onError}) {
       }
       grid.append(tile);observer.observe(tile);
     }
-    status.textContent=mode==='organize'?`${state.length} of ${doc.numPages} pages kept. Drag pages or use the arrow buttons. Remove and rotate individual pages below.`:`${doc.numPages} pages. Click thumbnails to ${mode==='remove'?'mark pages for removal':'select pages'} or enter ranges above.`;
+    status.textContent=mode==='preview'?`${doc.numPages} pages. Original document preview; settings apply to the downloaded PDF.`:mode==='organize'?`${state.length} of ${doc.numPages} pages kept. Drag pages or use the arrow buttons. Remove and rotate individual pages below.`:`${doc.numPages} pages. Click thumbnails to ${mode==='remove'?'mark pages for removal':'select pages'} or enter ranges above.`;
     if(!state.length)status.textContent='No pages kept. Reset pages to start again.';
     syncSelection();
   }
   async function load(file,tool){
-    reset();if(!file||!['organize','split','extract','remove'].includes(tool))return;
-    source=file;mode=tool;loading=true;root.hidden=false;status.textContent='Reading PDF pages…';root.append(status);onChange();const current=version;
+    reset();if(!file||!['organize','split','extract','remove','watermark','rotate','numbers','jpg'].includes(tool))return;
+    source=file;mode=['watermark','rotate','numbers','jpg'].includes(tool)?'preview':tool;loading=true;root.hidden=false;status.textContent='Reading PDF pages…';root.append(status);onChange();const current=version;
     try{
       const {pdfjs}=await getLibraries();const data=new Uint8Array(await file.arrayBuffer());if(current!==version)return;
       const task=pdfjs.getDocument({data});documentTask=task;
@@ -105,7 +107,7 @@ export function createPagePreview({root, getLibraries, onChange, onError}) {
       task.onPassword=()=>{task.destroy().catch(()=>{});};
       const loaded=await task.promise;if(current!==version){loaded.destroy().catch(()=>{});return;}doc=loaded;
       state=Array.from({length:doc.numPages},(_,index)=>({index,rotation:0}));
-      const heading=document.createElement('h3');heading.textContent=mode==='organize'?'Arrange your pages':'Choose pages visually';
+      const heading=document.createElement('h3');heading.textContent=mode==='preview'?'Original document':mode==='organize'?'Arrange your pages':'Choose pages visually';
       root.replaceChildren(heading,status);
       if(mode==='organize')root.append(button('Reset pages','Restore original page order and rotation',()=>{state=Array.from({length:doc.numPages},(_,index)=>({index,rotation:0}));render();change();}));
       root.append(grid);render();
