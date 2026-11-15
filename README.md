@@ -85,3 +85,9 @@ The home dashboard provides quick starts for Merge, Compress and Organize, follo
 Landing CTAs lead into the dashboard; feature links can open a specific tool with `app.html?tool=organize` (or another supported tool ID). Unknown IDs leave the dashboard open. `dist/assets/workbench-preview.png` is a screenshot made with illustrative sample documents. No user documents are included. Both HTML files and stylesheets must be served when deploying `dist/`.
 
 `node scripts/landing-check.mjs` verifies responsive layout, preview loading, FAQs, internal links, dashboard navigation and tool deep links. Existing browser checks target `/app.html`.
+
+## Split selection feedback
+
+Split previews show a SELECTED badge and orange highlight for chosen source pages. The output summary updates when ranges, thumbnail selections or split mode change, showing the selected page order and whether the download is one PDF or separate PDFs in a ZIP. Invalid or empty ranges disable processing until corrected. The source grid continues to show all original pages so selections can be changed without reloading the file.
+
+`node scripts/split-check.mjs` checks rendered thumbnail pixels, input/change/click synchronization, displayed output order, real PDF and ZIP contents, invalid ranges, replacement PDFs and mobile layout.
