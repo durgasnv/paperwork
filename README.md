@@ -31,7 +31,7 @@ Files are limited to 50 MB each. Password-protected PDFs must be unlocked first.
 
 ## Validation
 
-`npm test` tests page selection validation, ordering, removal, rotation, and PDF serialization. `node scripts/browser-check.mjs` exercises all eleven tools and downloads in Chromium; adjust its browser path for your machine.
+`npm test` tests page selection validation, ordering, removal, rotation, and PDF serialization. `node scripts/browser-check.mjs` exercises all eleven tools and downloads in Chromium; adjust its browser path for your machine. `node scripts/comparison-check.mjs` checks comparison rendering, page navigation, zoom, actual savings and exported PDF validity across all three compression modes.
 
 ## Research
 
@@ -53,3 +53,9 @@ Split, Extract, and Remove show selectable page previews synchronized with the p
 Open **Compress PDF**, select multiple PDFs (or add more with the file picker), choose a shared compression level, and click **Compress all**. Files are processed sequentially on your device. The workspace shows each file’s progress, size savings, or error. A single input downloads as a PDF; multiple inputs download as a ZIP containing separate successful PDFs and `batch-report.json`. Failed files are excluded from the ZIP and listed in the report. If every file fails, no archive is produced.
 
 Duplicate filenames receive numbered suffixes. Already optimized files retain their original bytes. A batch supports up to 50 PDFs, 50 MB per file and 200 MB total. ZIP assembly and output files still use browser memory. Image compression has the same text, form, link and quality tradeoffs described above. Batch processing currently applies to compression.
+
+## Compression comparison
+
+After compression finishes, click **Compare** beside any successful result to view its original and output pages. The panel displays size savings (or **original kept** when no smaller output was available), matched previous/next page controls, and zoom up to 200%. Scroll positions stay synchronized between the two previews; on narrow screens they stack vertically. Downloads remain available independently of preview rendering.
+
+Only the selected file pair is opened for comparison. Switching files, changing settings, removing inputs or closing the workspace releases its PDF workers and clears stale previews. Preview rendering is local and does not upload documents. For image-based compression, inspect text and fine details before downloading; previews do not restore selectable text, forms or links.
