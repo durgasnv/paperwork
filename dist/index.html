@@ -1,8 +1,16 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="Merge, split, compress and organize PDFs in your browser. Paperwork keeps document processing on your device, with no account required."><meta name="theme-color" content="#ff8a30"><title>Paperwork — Less paperwork. More possibility.</title><link rel="stylesheet" href="landing.css"></head>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="Merge, split, compress and organize PDFs in your browser. Paperwork keeps document processing on your device, with no account required."><meta name="theme-color" content="#ff8a30"><title>Paperwork — Less paperwork. More possibility.</title><link rel="stylesheet" href="landing.css"><script>
+(function(){
+  try{
+    const saved=localStorage.getItem('paperwork_theme');
+    const prefersDark=window.matchMedia('(prefers-color-scheme: dark)').matches;
+    if(saved==='dark'||(!saved&&prefersDark))document.documentElement.setAttribute('data-theme','dark');
+  }catch(e){}
+})();
+</script></head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
-<header><a class="brand" href="./" aria-label="Paperwork home"><span class="mark">p.</span>paperwork<span class="asterisk">✳</span></a><nav aria-label="Main navigation"><a href="#features">The tools</a><a href="#how">How it works</a><a href="#privacy">Your privacy</a></nav><a class="launch small" href="app.html">Open Paperwork <span>↗</span></a></header>
+<header><a class="brand" href="./" aria-label="Paperwork home"><span class="mark">p.</span>paperwork<span class="asterisk">✳</span></a><nav aria-label="Main navigation"><a href="#features">The tools</a><a href="#how">How it works</a><a href="#privacy">Your privacy</a><button id="theme-toggle" class="theme-toggle" type="button" aria-label="Toggle dark mode">☾ Dark</button></nav><a class="launch small" href="app.html">Open Paperwork <span>↗</span></a></header>
 <main id="main">
 <section class="hero"><div class="eyebrow"><span class="dot"></span> YOUR EVERYDAY PDF WORKBENCH</div><h1>Less paperwork.<br><span>More possibility.</span></h1><p>Big ideas deserve better than busywork.<br>Merge, split, compress, and make your PDFs work for you.</p><div class="hero-actions"><a class="launch" href="app.html">Let’s get it done <span>↗</span></a><a class="text-link" href="#look">Take a look ↓</a></div><div class="hero-notes"><span>NO ACCOUNT</span><span>NO DOCUMENT UPLOADS</span><span>JUST YOUR BROWSER</span></div><span class="hero-stamp" aria-hidden="true">GET<br>STUFF<br>DONE. ↗</span></section>
 <section id="look" class="product"><div class="preview-bar"><span><i></i> A LITTLE ORDER. A LOT LESS EFFORT.</span><span>THE ACTUAL WORKSPACE ↓</span></div><a href="app.html?tool=organize" class="preview-link" aria-label="Open the PDF page organizer"><img src="assets/workbench-preview.png" width="1440" height="1000" alt="Paperwork’s PDF organizer with a horizontal tool ribbon, file settings on the left and five page previews on the right." fetchpriority="high"></a><div class="preview-caption"><span>01 / YOUR FILES</span><span>02 / YOUR SETTINGS</span><span>03 / YOUR FINISHED WORK</span></div></section>
@@ -12,4 +20,22 @@
 <section class="faq" aria-labelledby="faq-title"><div><span class="eyebrow">A FEW GOOD QUESTIONS</span><h2 id="faq-title">Before you begin.</h2></div><div class="questions"><details><summary>Do I need to sign up?</summary><p>No. Open the app, choose a tool, and add your files. There’s no account required.</p></details><details><summary>Are my documents uploaded?</summary><p>No. PDF processing and previews run on your device. The site loads its code and fonts over the network, but your documents aren’t sent to a processing server.</p></details><details><summary>Can I process several PDFs at once?</summary><p>Yes. Batch compression supports up to 50 PDFs, 50 MB per file and 200 MB total. Successful results download together in a ZIP, with a report for any failed files.</p></details><details><summary>Will compression change my PDF?</summary><p>Lossless optimization preserves text and vector content, though it may not reduce the file size. Image compression converts pages to JPEG, removing selectable text, forms and links. Use the comparison preview to inspect the result. If the output is larger, Paperwork keeps the original.</p></details><details><summary>Which files can I use?</summary><p>Most tools accept unlocked PDFs up to 50 MB each. Image to PDF accepts JPG and PNG files. Very large documents may need substantial browser memory. OCR, Office conversion and image watermarks are not currently included.</p></details></div></section>
 <section class="closing"><span class="eyebrow">LESS ADMIN. MORE POSSIBILITY.</span><h2>Good work.<br>Less paperwork.</h2><a class="launch" href="app.html">Open your workbench <span>↗</span></a></section>
 </main><footer><a class="brand" href="./"><span class="mark">p.</span>paperwork</a><span>SMALL TOOLS. BIG DIFFERENCE.</span><a href="app.html">Get to work ↗</a></footer>
+<script>
+(function(){
+  const btn = document.getElementById('theme-toggle');
+  if(!btn)return;
+  function sync(){
+    const isDark = document.documentElement.getAttribute('data-theme')==='dark';
+    btn.textContent = isDark ? '☼ Light' : '☾ Dark';
+  }
+  sync();
+  btn.onclick = function(){
+    const isDark = document.documentElement.getAttribute('data-theme')==='dark';
+    const next = isDark ? 'light' : 'dark';
+    document.documentElement.setAttribute('data-theme', next);
+    try{localStorage.setItem('paperwork_theme', next);}catch(e){}
+    sync();
+  };
+})();
+</script>
 </body></html>

@@ -1,7 +1,15 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Paperwork — Your PDF workbench</title><link rel="stylesheet" href="style.css"></head>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Paperwork — Your PDF workbench</title><link rel="stylesheet" href="style.css"><script>
+(function(){
+  try{
+    const saved=localStorage.getItem('paperwork_theme');
+    const prefersDark=window.matchMedia('(prefers-color-scheme: dark)').matches;
+    if(saved==='dark'||(!saved&&prefersDark))document.documentElement.setAttribute('data-theme','dark');
+  }catch(e){}
+})();
+</script></head>
 <body>
-<header class="app-header"><a class="brand" href="./"><span class="logo">p.</span>paperwork<span class="edition">THE PDF WORKBENCH</span></a><nav><a href="./">About Paperwork</a><a href="#tools">Tool directory</a><a href="#how">The process</a><button id="privacy">◈ Local & private</button></nav><span class="header-status"><i></i> READY WHEN YOU ARE</span></header>
+<header class="app-header"><a class="brand" href="./"><span class="logo">p.</span>paperwork<span class="edition">THE PDF WORKBENCH</span></a><nav><a href="./">About Paperwork</a><a href="#tools">Tool directory</a><a href="#how">The process</a><button id="privacy">◈ Local & private</button><button id="theme-toggle" class="theme-toggle" type="button" aria-label="Toggle dark mode">☾ Dark</button></nav><span class="header-status"><i></i> READY WHEN YOU ARE</span></header>
 <main>
 <section class="dashboard-intro"><div class="intro-copy"><div class="eyebrow">GOOD WORK STARTS HERE / 01</div><h1>Big plans.<br>Small files.<br><span>Zero fuss.</span></h1><p>Your everyday PDF jobs, handled in one place.<br>Pick a tool. Make your move.</p><div class="intro-stamp">11 TOOLS <span>✳</span> NO UPLOADS</div></div>
 <div class="quick-start"><div class="quick-heading"><span class="eyebrow">SKIP THE BUSYWORK</span><span>↓ START SOMETHING</span></div><div id="launchpad"><button data-launch="merge"><span class="quick-number">01</span><div><h2>Bring it together.</h2><p>Merge PDFs into one good thing.</p></div><span class="quick-arrow">↗</span></button><button data-launch="compress"><span class="quick-number">02</span><div><h2>Lighten the load.</h2><p>Compress one file. Or the whole batch.</p></div><span class="quick-arrow">↗</span></button><button data-launch="organize"><span class="quick-number">03</span><div><h2>Find your flow.</h2><p>Reorder, rotate, and tidy your pages.</p></div><span class="quick-arrow">↗</span></button></div><div class="quick-foot"><span>YOUR FILES NEVER LEAVE YOUR DEVICE.</span><span>◈</span></div></div></section>
@@ -19,7 +27,24 @@
     <nav id="workspace-tools" aria-label="PDF tools"></nav>
     <div class="workspace-content">
       <section id="document-stage" aria-label="Document workspace">
-        <div class="stage-heading"><span class="eyebrow">DOCUMENT CANVAS</span><span id="workspace-file-count">No files yet</span></div>
+        <div class="stage-heading">
+          <span class="eyebrow">DOCUMENT CANVAS</span>
+          <div id="stage-toolbar" class="stage-toolbar" hidden>
+            <div class="toolbar-group" role="group" aria-label="Zoom controls">
+              <span class="toolbar-label">VIEW:</span>
+              <button id="zoom-out" type="button" aria-label="Zoom out" title="Zoom out">−</button>
+              <span id="zoom-level">100%</span>
+              <button id="zoom-in" type="button" aria-label="Zoom in" title="Zoom in">+</button>
+            </div>
+            <div id="batch-select-actions" class="toolbar-group" role="group" aria-label="Batch page selection" hidden>
+              <span class="toolbar-label">SELECT:</span>
+              <button id="btn-select-all" type="button">All</button>
+              <button id="btn-select-invert" type="button">Invert</button>
+              <button id="btn-select-clear" type="button">Clear</button>
+            </div>
+          </div>
+          <span id="workspace-file-count">No files yet</span>
+        </div>
 
         <div id="workspace-empty"><span class="empty-document" aria-hidden="true">↥</span><h3>Your document goes here.</h3><p>Add files to begin. Your pages and results appear here.</p><span>SELECT → CONFIGURE → DOWNLOAD</span></div>
         <div id="result" hidden></div>
@@ -37,4 +62,30 @@
   </div>
 </div>
 </dialog>
+
+<dialog id="shortcuts-modal" class="shortcuts-modal" aria-labelledby="shortcuts-title">
+  <div class="shortcuts-card">
+    <div class="shortcuts-header">
+      <h3 id="shortcuts-title">Keyboard Shortcuts</h3>
+      <button id="close-shortcuts" type="button" aria-label="Close shortcuts">×</button>
+    </div>
+    <ul class="shortcuts-list">
+      <li><span>Search toolbox</span><kbd>/</kbd></li>
+      <li><span>Process PDF / Run</span><kbd>Ctrl</kbd> + <kbd>↵</kbd></li>
+      <li><span>Close workspace</span><kbd>Esc</kbd></li>
+      <li><span>Keyboard shortcuts</span><kbd>?</kbd></li>
+      <li><span>Paste PDF or images</span><kbd>Ctrl</kbd> + <kbd>V</kbd></li>
+    </ul>
+    <p class="shortcuts-foot">Press <kbd>Esc</kbd> to return.</p>
+  </div>
+</dialog>
+
+<div id="global-drag-overlay" class="global-drag-overlay" hidden>
+  <div class="drag-overlay-box">
+    <span class="drag-icon">↑</span>
+    <h3>Drop PDF or images here</h3>
+    <p>Release to open directly in Paperwork</p>
+  </div>
+</div>
+
 <script type="module" src="app.js"></script></body></html>
