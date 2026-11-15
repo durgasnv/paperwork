@@ -18,7 +18,19 @@ export async function transform(PDFLib, kind, sources, options={}){
  if(kind==='merge'){
   if(sources.length<2)throw new Error('Choose at least two PDFs to merge.');
   for(const bytes of sources){const doc=await load(bytes);for(const p of await output.copyPages(doc,doc.getPageIndices()))output.addPage(p);}
- }else if(['split','extract','remove','organize'].includes(kind)){
+ }else if(kind==='organize'){
+  const pages=options.layout;
+  if(!Array.isArray(pages)||!pages.length)throw new Error('Keep at least one page in the document.');
+  const seen=new Set();
+  for(const entry of pages){
+   if(!Number.isInteger(entry.index)||entry.index<0||entry.index>=first.getPageCount()||seen.has(entry.index))throw new Error('Invalid or duplicate page in organizer.');
+   if(!Number.isInteger(entry.rotation)||entry.rotation%90!==0)throw new Error('Page rotations must be multiples of 90 degrees.');
+   seen.add(entry.index);
+   const [page]=await output.copyPages(first,[entry.index]);
+   page.setRotation(degrees(((page.getRotation().angle+entry.rotation)%360+360)%360));
+   output.addPage(page);
+  }
+ }else if(['split','extract','remove'].includes(kind)){
   let indices=parsePages(options.pages,first.getPageCount());
   if(kind==='remove')indices=first.getPageIndices().filter(i=>!indices.includes(i));
   if(!indices.length)throw new Error('Keep at least one page in the document.');
