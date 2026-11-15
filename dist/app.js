@@ -1,5 +1,6 @@
 import {parsePages,transform} from './engine.js';
 import {processBatch} from './batch.js';
+import {createCompressionComparison} from './comparison.js';
 import {createPagePreview} from './page-preview.js';
 const tools=[
  ['merge','Merge PDF','Bring your PDFs together in the order you want.','Organize','⇉','#eaf0e2','#718a50','POPULAR'],
@@ -15,6 +16,8 @@ const tools=[
  ['numbers','Page numbers','Keep every page in its proper place.','Edit','№','#e9ebf6','#7984ac','']
 ];
 const $=s=>document.querySelector(s),dialog=$('#workspace');let category='All tools',active,files=[],busy=false,urls=[];
+const comparisonRoot=document.createElement('section');comparisonRoot.id='compression-comparison';comparisonRoot.hidden=true;$('#result').after(comparisonRoot);
+const comparison=createCompressionComparison(comparisonRoot);
 const batchRoot=document.createElement('section');batchRoot.id='batch-status';batchRoot.hidden=true;$('#settings').after(batchRoot);
 const previewRoot=document.createElement('section');previewRoot.id='page-preview';previewRoot.hidden=true;
 $('#settings').after(previewRoot);
@@ -27,7 +30,7 @@ render();$('#search').oninput=render;document.querySelectorAll('[data-filter]').
 $('#grid').onclick=e=>{const b=e.target.closest('[data-tool]');if(b)open(b.dataset.tool)};
 document.addEventListener('keydown',e=>{if(e.key==='/'&&!dialog.open&&e.target.tagName!=='INPUT'){e.preventDefault();$('#search').focus();}});
 $('#privacy').onclick=()=>{alert('Paperwork processes files locally in your browser. No document uploads, accounts, or analytics. Compression and image conversion use your device’s memory.');};
-function clearResults(){batchRoot.replaceChildren();batchRoot.hidden=true;urls.forEach(URL.revokeObjectURL);urls=[];$('#result').hidden=true;$('#result').replaceChildren();$('#error').textContent='';}
+function clearResults(){comparison.reset();batchRoot.replaceChildren();batchRoot.hidden=true;urls.forEach(URL.revokeObjectURL);urls=[];$('#result').hidden=true;$('#result').replaceChildren();$('#error').textContent='';}
 function open(id){active=tools.find(t=>t[0]===id);files=[];pagePreview.reset();clearResults();$('#toolTitle').textContent=active[1];$('#toolDesc').textContent=active[2];$('#files').value='';$('#files').accept=id==='images'?'image/jpeg,image/png':'application/pdf';$('#files').multiple=['merge','images','compress'].includes(id);$('#settings').innerHTML=settings(id);$('#run').textContent=active[1]+' ↗';renderFiles();dialog.showModal();}
 function settings(id){if(['split','extract','remove'].includes(id))return `<label>${id==='remove'?'Pages to remove':'Pages to include'}<input id="pages" placeholder="e.g. 1, 3-5" value="1"><small>Page numbers start at 1. Separate ranges with commas.</small></label>`+(id==='split'?'<label>Output<select id="splitMode"><option value="range">One PDF with selected pages</option><option value="individual">Separate PDF for each selected page (ZIP)</option></select></label>':'');if(id==='rotate')return '<label>Rotate all pages<select id="angle"><option value="90">90° clockwise</option><option value="180">180°</option><option value="270">90° counterclockwise</option></select></label>';if(id==='watermark')return '<label>Watermark text<input id="text" maxlength="80" placeholder="e.g. CONFIDENTIAL" value="CONFIDENTIAL"><small>Uses a standard PDF font; Latin text is supported.</small></label>';if(id==='compress')return '<p class="batch-help">Select multiple PDFs to compress them separately with the same settings. Download results together as a ZIP. Up to 50 files / 200 MB total.</p><label>Compression level<select id="quality"><option value="lossless">Lossless — preserve text and vectors</option><option value="balanced">Balanced — convert pages to JPEG images</option><option value="strong">Strong — lower-resolution JPEG images</option></select><small>Lossless savings depend on the original file. Image modes remove selectable text, forms, and links. Already optimized PDFs may not shrink.</small></label>';if(id==='images')return '<label>Page size<select id="pageSize"><option value="a4">A4 · fit image to page</option><option value="original">Match image dimensions</option></select></label>';return '';}
 function renderFiles(){$('#filelist').replaceChildren();files.forEach((f,i)=>{const row=document.createElement('div');row.className='file';const name=document.createElement('span');name.textContent=f.name;row.append(name);const size=document.createElement('small');size.textContent=format(f.size);row.append(size);if(['merge','images'].includes(active[0]))for(const [label,offset] of [['↑',-1],['↓',1]]){const b=document.createElement('button');b.textContent=label;b.setAttribute('aria-label',`Move ${f.name} ${offset<0?'up':'down'}`);b.disabled=i+offset<0||i+offset>=files.length;b.onclick=()=>{[files[i],files[i+offset]]=[files[i+offset],files[i]];renderFiles();};row.append(b);}const remove=document.createElement('button');remove.textContent='×';remove.setAttribute('aria-label',`Remove ${f.name}`);remove.onclick=()=>{files.splice(i,1);pagePreview.reset();clearResults();renderFiles();};row.append(remove);$('#filelist').append(row);});updateRun();}
@@ -74,6 +77,15 @@ async function runCompression(libraries){
  const summary=document.createElement('p');summary.className='batch-summary';summary.textContent=`${successes.length} of ${files.length} files ready${failed?` · ${failed} failed (see details above)`:''}.`;
  $('#result').append(summary);$('#result').hidden=false;
  if(!successes.length){$('#error').textContent='No files could be compressed. Check the per-file errors and try valid, unlocked PDFs.';return;}
+ const compareActions=document.createElement('div');compareActions.className='compare-actions';
+ results.forEach((result,index)=>{
+  if(result.status!=='success')return;
+  const button=document.createElement('button');button.type='button';button.textContent=`Compare ${result.name}`;
+  button.setAttribute('aria-label',`Compare result ${index+1}: ${result.name}`);
+  button.onclick=()=>{if(busy)return;comparison.show({file:files[index],result,pdfjs:libraries.pdfjs});comparisonRoot.scrollIntoView({block:'nearest'});};
+  compareActions.append(button);
+ });
+ $('#result').append(compareActions);
  if(files.length===1)download(successes[0].bytes,successes[0].name);
  else{
   status.textContent='Preparing ZIP download…';
