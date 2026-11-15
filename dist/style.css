@@ -131,3 +131,11 @@ header{min-height:76px;height:auto;padding:17px 20px;gap:12px}main{padding:0 20p
 .page-actions button{flex:1;min-width:25px;border:1px solid;background:var(--accent);padding:5px 0;font-size:15px}
 .page-actions button:disabled{background:#ddd9cf;opacity:.5}
 @media(max-width:640px){.page-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.page-image{height:130px}}
+
+/* Per-file batch outcomes remain readable on narrow workspaces. */
+.batch-help{font:11px/1.7 var(--mono);color:var(--muted)}
+#batch-status{border-top:2px solid;margin:20px 0;padding-top:5px}
+.batch-row{font-size:12px;line-height:1.7;overflow-wrap:anywhere;border-bottom:1px solid;padding:10px 0;margin:0}
+.batch-row[data-status=success]{border-left:4px solid var(--ink);padding-left:10px}
+.batch-row[data-status=error]{border-left:4px solid #9e2518;color:#9e2518;padding-left:10px;font-weight:700}
+.batch-summary{font-weight:700}#progress span{overflow-wrap:anywhere;min-width:0}
