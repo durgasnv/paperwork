@@ -1,3 +1,4 @@
+import {parsePages} from './engine.js';
 // Page state is kept separate from rendered thumbnails and exported PDF bytes.
 export function createPagePreview({root, getLibraries, onChange, onError}) {
   let version=0, documentTask, doc, observer, state=[], mode, source, loading=false, dragIndex;
@@ -14,29 +15,35 @@ export function createPagePreview({root, getLibraries, onChange, onError}) {
     state=[];source=null;loading=false;queue=Promise.resolve();
     root.replaceChildren();root.hidden=true;onChange();
   }
-  function selected(){
+  const output=document.createElement('div');output.className='split-output';output.setAttribute('aria-live','polite');
+  function selection(){
     const input=document.querySelector('#pages');
-    if(!input)return new Set();
-    try {
-      const values=[];
-      for(const part of input.value.split(',')){
-        const m=part.trim().match(/^(\d+)(?:\s*-\s*(\d+))?$/);
-        if(!m)return new Set();
-        const a=Number(m[1]),b=Number(m[2]||a);
-        if(a<1||b>state.length||a>b)return new Set();
-        for(let n=a;n<=b;n++)values.push(n-1);
-      }
-      return new Set(values);
-    }catch{return new Set();}
+    if(!input||!doc)return {indices:[],error:''};
+    try{return {indices:parsePages(input.value,doc.numPages),error:''};}
+    catch(error){return {indices:[],error:error.message};}
   }
+  function selected(){return new Set(selection().indices);}
   function syncSelection(){
-    if(mode==='organize'||mode==='preview')return;
-    const set=selected();
-    grid.querySelectorAll('.page-select').forEach(b=>{
-      const checked=set.has(Number(b.dataset.index));
-      b.setAttribute('aria-pressed',String(checked));
-      b.closest('.page-tile').classList.toggle('selected',checked);
+    if(mode==='organize'||mode==='preview'||!doc)return;
+    const {indices,error}=selection(),set=new Set(indices);
+    grid.querySelectorAll('.page-select').forEach(button=>{
+      const checked=set.has(Number(button.dataset.index));
+      button.setAttribute('aria-pressed',String(checked));
+      const tile=button.closest('.page-tile');tile.classList.toggle('selected',checked);
+      tile.querySelector('.selection-badge').textContent=checked?(mode==='remove'?'REMOVE':'SELECTED'):'';
     });
+    if(mode!=='split')return;
+    output.replaceChildren();
+    const heading=document.createElement('h4');
+    if(error){heading.textContent='Check your page selection';const message=document.createElement('p');message.textContent=error;output.append(heading,message);return;}
+    const individual=document.querySelector('#splitMode')?.value==='individual';
+    heading.textContent=individual?`${indices.length} separate PDF${indices.length===1?'':'s'} in a ZIP`:`1 PDF with ${indices.length} selected page${indices.length===1?'':'s'}`;
+    const description=document.createElement('p');description.textContent=individual?'Each selected page becomes its own file.':'Pages will appear in this order. Unselected pages are excluded.';
+    const sequence=document.createElement('ol');sequence.className='split-sequence';sequence.setAttribute('aria-label','Output page order');
+    for(const [position,index] of indices.entries()){
+      const item=document.createElement('li');item.textContent=individual?`PDF ${position+1}: page ${index+1}`:`${position+1} → page ${index+1}`;sequence.append(item);
+    }
+    output.append(heading,description,sequence);
   }
   function change(){onChange();}
   function move(index,offset){
@@ -71,7 +78,7 @@ export function createPagePreview({root, getLibraries, onChange, onError}) {
       const tile=document.createElement('article');tile.className='page-tile';tile.dataset.index=p.index;
       const preview=document.createElement('div');preview.className='page-image';
       const canvas=document.createElement('canvas');canvas.setAttribute('role','img');canvas.setAttribute('aria-label',`Preview of original page ${p.index+1}`);canvas.width=1;canvas.height=1;
-      const note=document.createElement('span');note.className='thumbnail-note';note.textContent='Loading preview…';preview.append(canvas,note);tile.append(preview);
+      const note=document.createElement('span');note.className='thumbnail-note';note.textContent='Loading preview…';preview.append(canvas,note);if(!['organize','preview'].includes(mode)){const badge=document.createElement('span');badge.className='selection-badge';badge.setAttribute('aria-hidden','true');preview.append(badge);}tile.append(preview);
       if(mode==='organize'){
         const label=document.createElement('strong');label.textContent=`${position+1}. Page ${p.index+1}`;tile.append(label);
         const actions=document.createElement('div');actions.className='page-actions';
@@ -93,7 +100,7 @@ export function createPagePreview({root, getLibraries, onChange, onError}) {
       }
       grid.append(tile);observer.observe(tile);
     }
-    status.textContent=mode==='preview'?`${doc.numPages} pages. Original document preview; settings apply to the downloaded PDF.`:mode==='organize'?`${state.length} of ${doc.numPages} pages kept. Drag pages or use the arrow buttons. Remove and rotate individual pages below.`:`${doc.numPages} pages. Click thumbnails to ${mode==='remove'?'mark pages for removal':'select pages'} or enter ranges above.`;
+    status.textContent=mode==='preview'?`${doc.numPages} pages. Original document preview; settings apply to the downloaded PDF.`:mode==='organize'?`${state.length} of ${doc.numPages} pages kept. Drag pages or use the arrow buttons. Remove and rotate individual pages below.`:`${doc.numPages} pages. Click thumbnails to ${mode==='remove'?'mark pages for removal':'select pages'} or enter ranges in settings.`;
     if(!state.length)status.textContent='No pages kept. Reset pages to start again.';
     syncSelection();
   }
@@ -110,9 +117,9 @@ export function createPagePreview({root, getLibraries, onChange, onError}) {
       const heading=document.createElement('h3');heading.textContent=mode==='preview'?'Original document':mode==='organize'?'Arrange your pages':'Choose pages visually';
       root.replaceChildren(heading,status);
       if(mode==='organize')root.append(button('Reset pages','Restore original page order and rotation',()=>{state=Array.from({length:doc.numPages},(_,index)=>({index,rotation:0}));render();change();}));
-      root.append(grid);render();
+      if(mode==='split')root.append(output);root.append(grid);render();
     }catch(e){if(current===version){status.textContent='Could not load this PDF. Try a valid, unlocked PDF.';onError(status.textContent);}}
     finally{if(current===version){loading=false;onChange();}}
   }
-  return {load,reset,syncSelection,get layout(){return state.map(p=>({...p}));},get loading(){return loading;},get ready(){return !!doc&&state.length>0;},get source(){return source;}};
+  return {load,reset,syncSelection,get layout(){return state.map(p=>({...p}));},get validSelection(){return !['split','extract','remove'].includes(mode)||!doc||!selection().error;},get loading(){return loading;},get ready(){return !!doc&&state.length>0;},get source(){return source;}};
 }

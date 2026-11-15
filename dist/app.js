@@ -22,9 +22,9 @@ const batchRoot=document.createElement('section');batchRoot.id='batch-status';ba
 const previewRoot=document.createElement('section');previewRoot.id='page-preview';previewRoot.hidden=true;
 $('#document-stage').append(previewRoot);
 const pagePreview=createPagePreview({root:previewRoot,getLibraries:libs,onChange:()=>{const error=$('#error').textContent;clearResults();$('#error').textContent=error;updateRun();},onError:message=>{$('#error').textContent=message;}});
-function updateRun(){ if(active?.[0]==='compress')$('#run').textContent=files.length>1?`Compress all (${files.length}) ↗`:'Compress PDF ↗';$('#run').disabled=!files.length||busy||pagePreview.loading||(active?.[0]==='organize'&&!pagePreview.ready); }
-$('#settings').addEventListener('input',e=>{clearResults();if(e.target.id==='pages')pagePreview.syncSelection();});
-$('#settings').addEventListener('change',clearResults);
+function updateRun(){ if(active?.[0]==='compress')$('#run').textContent=files.length>1?`Compress all (${files.length}) ↗`:'Compress PDF ↗';$('#run').disabled=!files.length||busy||pagePreview.loading||!pagePreview.validSelection||(active?.[0]==='organize'&&!pagePreview.ready); }
+$('#settings').addEventListener('input',e=>{clearResults();if(e.target.id==='pages'||e.target.id==='splitMode')pagePreview.syncSelection();updateRun();});
+$('#settings').addEventListener('change',()=>{clearResults();pagePreview.syncSelection();updateRun();});
 function render(){const query=$('#search').value.toLowerCase();const list=tools.filter(t=>(category==='All tools'||t[3]===category)&&(t[1]+' '+t[2]).toLowerCase().includes(query));$('#grid').innerHTML=list.map(t=>`<button class="card" data-tool="${t[0]}" style="--tint:${t[5]};--color:${t[6]}"><span class="icon">${t[4]}</span><span class="arrow">↗</span><h3>${t[1]}</h3><p>${t[2]}</p>${t[7]?`<span class="tag">${t[7]}</span>`:''}</button>`).join('');$('#empty').hidden=!!list.length;}
 render();$('#search').oninput=render;document.querySelectorAll('[data-filter]').forEach(b=>b.onclick=()=>{category=b.dataset.filter;document.querySelector('.tabs .active').classList.remove('active');b.classList.add('active');render();});
 $('#grid').onclick=e=>{const b=e.target.closest('[data-tool]');if(b)open(b.dataset.tool)};
@@ -98,7 +98,7 @@ async function runCompression(libraries){
  }
 }
 $('#run').onclick=async()=>{
- if(busy||!files.length||pagePreview.loading||(active[0]==='organize'&&!pagePreview.ready))return;
+ if(busy||!files.length||pagePreview.loading||!pagePreview.validSelection||(active[0]==='organize'&&!pagePreview.ready))return;
  busy=true;clearResults();renderFiles();$('#close').disabled=true;$('#files').disabled=true;
  $('#progress').hidden=false;$('#progress progress').removeAttribute('value');$('#progress span').textContent='Working on your document…';$('#progress span').setAttribute('role','status');
  $('#filelist').inert=true;$('#settings').inert=true;$('#workspace-tools').inert=true;previewRoot.inert=true;
