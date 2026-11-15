@@ -141,3 +141,6 @@ for(const tool of tools){
 }
 
 $('#launchpad').onclick=e=>{const button=e.target.closest('[data-launch]');if(button)open(button.dataset.launch);};
+
+const requestedTool=new URLSearchParams(location.search).get('tool');
+if(tools.some(tool=>tool[0]===requestedTool))open(requestedTool);
