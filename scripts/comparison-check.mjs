@@ -1,0 +1,60 @@
+import {chromium} from '@playwright/test';
+import {PDFDocument} from 'pdf-lib';
+import {readFile} from 'node:fs/promises';
+import assert from 'node:assert/strict';
+async function fixture(count){const doc=await PDFDocument.create();doc.setSubject('Compression comparison fixture '.repeat(3000));for(let n=0;n<count;n++){const p=doc.addPage([400,550]);p.drawText(`Page ${n+1} of ${count}`,{x:30,y:300,size:26});}return Buffer.from(await doc.save({useObjectStreams:false}));}
+const two=await fixture(2),three=await fixture(3);
+const browser=await chromium.launch({executablePath:'/home/durga/.cache/ms-playwright/chromium-1248/chrome-linux64/chrome',headless:true,args:['--no-sandbox']});
+try{
+ const page=await browser.newPage({viewport:{width:1440,height:1100}}),errors=[];page.on('pageerror',e=>errors.push(e.message));
+ await page.goto('http://localhost:5173');
+ for(const quality of ['lossless','balanced','strong']){
+  await page.locator('[data-tool="compress"]').click();
+  await page.locator('#files').setInputFiles({name:'comparison.pdf',mimeType:'application/pdf',buffer:two});
+  await page.locator('#quality').selectOption(quality);await page.locator('#run').click();await page.locator('#result a').waitFor();
+  const downloading=page.waitForEvent('download');await page.locator('#result a').click();const downloaded=await readFile(await (await downloading).path());
+  assert.ok(downloaded.length<two.length);assert.equal((await PDFDocument.load(downloaded)).getPageCount(),2);
+  await page.getByRole('button',{name:'Compare result 1: comparison-compressed.pdf',exact:true}).click();
+  await page.locator('.comparison-status').filter({hasText:'Both previews ready'}).waitFor();
+  assert.match(await page.locator('.comparison-metrics').textContent(),/% smaller/);
+  assert.equal(await page.locator('.comparison-frame canvas').count(),2);
+  assert.equal(await page.getByRole('button',{name:'Previous comparison page',exact:true}).isDisabled(),true);
+  await page.getByRole('button',{name:'Next comparison page',exact:true}).click();
+  await page.locator('.comparison-controls span').filter({hasText:'Page 2 of 2'}).waitFor();
+  assert.equal(await page.getByRole('button',{name:'Next comparison page',exact:true}).isDisabled(),true);
+  const before=await page.locator('.comparison-frame canvas').first().evaluate(n=>n.width);
+  await page.getByLabel('Comparison zoom',{exact:true}).selectOption('2');
+  await page.locator('.comparison-status').filter({hasText:'Both previews ready'}).waitFor();
+  assert.ok(await page.locator('.comparison-frame canvas').first().evaluate(n=>n.width)>before);
+  await page.getByRole('button',{name:'Previous comparison page',exact:true}).click();
+  await page.locator('.comparison-controls span').filter({hasText:'Page 1 of 2'}).waitFor();
+  await page.getByRole('button',{name:'Close comparison',exact:true}).click();
+  assert.equal(await page.locator('#compression-comparison').isVisible(),false);
+  await page.getByRole('button',{name:'Compare result 1: comparison-compressed.pdf',exact:true}).click();
+  await page.locator('.comparison-status').filter({hasText:'Both previews ready'}).waitFor();
+  await page.locator('#quality').selectOption(quality==='strong'?'lossless':'strong');
+  assert.equal(await page.locator('#compression-comparison').isVisible(),false);
+  assert.equal(await page.locator('#result a').count(),0);
+  await page.locator('#close').click();
+ }
+ await page.locator('[data-tool="compress"]').click();
+ await page.locator('#files').setInputFiles([{name:'bad.pdf',mimeType:'application/pdf',buffer:Buffer.from('bad')},{name:'same.pdf',mimeType:'application/pdf',buffer:two},{name:'same.pdf',mimeType:'application/pdf',buffer:three}]);
+ await page.locator('#run').click();await page.locator('#result a').waitFor();
+ assert.equal(await page.locator('.compare-actions button').count(),2);
+ await page.getByRole('button',{name:'Compare result 3: same-compressed-2.pdf',exact:true}).click();
+ await page.locator('.comparison-controls span').filter({hasText:'Page 1 of 3'}).waitFor();
+ await page.getByRole('button',{name:'Compare result 2: same-compressed.pdf',exact:true}).click();
+ await page.locator('.comparison-controls span').filter({hasText:'Page 1 of 2'}).waitFor();
+ await page.screenshot({path:'/tmp/paperwork-comparison-desktop.png',fullPage:true});
+ await page.setViewportSize({width:390,height:844});
+ await page.screenshot({path:'/tmp/paperwork-comparison-mobile.png',fullPage:true});
+ assert.ok(await page.evaluate(()=>document.querySelector('#workspace').scrollWidth<=document.querySelector('#workspace').clientWidth));
+ await page.locator('#close').click();assert.equal(await page.locator('#compression-comparison').isVisible(),false);
+ const small=await PDFDocument.create();small.addPage([300,400]);
+ await page.locator('[data-tool="compress"]').click();await page.locator('#files').setInputFiles({name:'optimized.pdf',mimeType:'application/pdf',buffer:Buffer.from(await small.save())});
+ await page.locator('#quality').selectOption('strong');await page.locator('#run').click();await page.locator('#result a').waitFor();
+ await page.locator('.compare-actions button').click();await page.locator('.comparison-status').filter({hasText:'Both previews ready'}).waitFor();
+ assert.match(await page.locator('.comparison-metrics').textContent(),/Original kept/);
+ assert.deepEqual(errors,[]);
+ console.log('Comparison passed: actual savings in all three modes, exported PDFs, matched pages, zoom, cleanup, duplicate-name batch mapping, original fallback and mobile layout.');
+}finally{await browser.close();}
