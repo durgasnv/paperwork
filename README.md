@@ -12,7 +12,7 @@ npm run build
 npm run dev
 ```
 
-Open http://localhost:5173. The deployable static site is `dist/`; serve it over HTTP rather than opening index.html directly. Fonts are fetched from Google Fonts, with system font fallbacks. PDF libraries are bundled locally.
+Open http://localhost:5173 for the landing page or http://localhost:5173/app.html for the tool dashboard. The deployable static site is `dist/`; serve it over HTTP rather than opening index.html directly. Fonts are fetched from Google Fonts, with system font fallbacks. PDF libraries are bundled locally.
 
 ## Tools
 
@@ -77,3 +77,11 @@ Switching tools in the ribbon keeps compatible files and resets tool-specific se
 ## Dashboard layout
 
 The home dashboard provides quick starts for Merge, Compress and Organize, followed by a task-filtered tool directory with search. Categories appear vertically beside the desktop directory and horizontally on mobile; mobile tools use compact rows. The top navigation links to the directory and three-step process. Tangerine accents, dark navigation bars and a dotted document canvas distinguish the dashboard from the processing workbench.
+
+## Landing page and app routes
+
+`/` serves the public introduction, workspace screenshot, tool highlights, process overview, local-processing explanation and FAQs. It has its own `landing.css` and loads no PDF processing scripts. `/app.html` serves the existing dashboard and workbench with `style.css` and `app.js`. Dashboard branding and the About link return to the landing page.
+
+Landing CTAs lead into the dashboard; feature links can open a specific tool with `app.html?tool=organize` (or another supported tool ID). Unknown IDs leave the dashboard open. `dist/assets/workbench-preview.png` is a screenshot made with illustrative sample documents. No user documents are included. Both HTML files and stylesheets must be served when deploying `dist/`.
+
+`node scripts/landing-check.mjs` verifies responsive layout, preview loading, FAQs, internal links, dashboard navigation and tool deep links. Existing browser checks target `/app.html`.
