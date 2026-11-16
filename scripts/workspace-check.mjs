@@ -13,10 +13,10 @@ try{
   if(width===1440)await page.screenshot({path:'/tmp/paperwork-dashboard-desktop.png',fullPage:true});
   if(width===390)await page.screenshot({path:'/tmp/paperwork-dashboard-mobile.png',fullPage:true});
  }
- await page.locator('[data-filter="Organize"]').click();assert.equal(await page.locator('.card').count(),5);
+ await page.locator('[data-filter="Organize"]').click();assert.equal(await page.locator('.card').count(),6);
  await page.locator('#search').fill('watermark');assert.equal(await page.locator('#empty').isVisible(),true);
  await page.locator('[data-filter="All tools"]').click();assert.equal(await page.locator('.card').count(),1);
- await page.locator('#search').fill('');assert.equal(await page.locator('.card').count(),11);
+ await page.locator('#search').fill('');assert.equal(await page.locator('.card').count(),12);
  await page.locator('[data-launch="compress"]').click();assert.equal(await page.locator('#toolTitle').textContent(),'Compress PDF');await page.locator('#close').click();
  await page.locator('[data-launch="organize"]').click();
  await page.locator('#files').setInputFiles({name:'ideas.pdf',mimeType:'application/pdf',buffer:content});
