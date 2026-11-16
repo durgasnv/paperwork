@@ -1,8 +1,11 @@
+import {createHistory} from './history.js';
+import {readSheetOptions} from './sheet-controls.js';
 import {sheetLayout} from './sheets.js';
 import {parsePages} from './engine.js';
 // Page state is kept separate from rendered thumbnails and exported PDF bytes.
 export function createPagePreview({root, getLibraries, onChange, onError}) {
   let sheetCells,plan;
+  const history=createHistory();
   let version=0, documentTask, doc, observer, state=[], mode, source, loading=false, dragIndex;
   let queue=Promise.resolve();
   const grid=document.createElement('div');
@@ -15,7 +18,7 @@ export function createPagePreview({root, getLibraries, onChange, onError}) {
     observer?.disconnect();
     documentTask?.destroy().catch(()=>{});
     documentTask=doc=null;
-    state=[];source=null;loading=false;queue=Promise.resolve();
+    history.reset([]);state=[];source=null;loading=false;queue=Promise.resolve();
     const toolbar=document.querySelector('#stage-toolbar');
     if(toolbar)toolbar.hidden=true;
     root.replaceChildren();root.hidden=true;onChange();
@@ -46,6 +49,18 @@ export function createPagePreview({root, getLibraries, onChange, onError}) {
     const heading=document.createElement('h4');
     if(error){heading.textContent='Check your page selection';const message=document.createElement('p');message.textContent=error;output.append(heading,message);return;}
     const individual=document.querySelector('#splitMode')?.value==='individual';
+    const sheetOptions=readSheetOptions();
+    if(sheetOptions.perSheet>0){
+      try{
+        const plan=sheetLayout(sheetOptions.perSheet,sheetOptions.paper,sheetOptions),sheets=Math.ceil(indices.length/plan.count);
+        heading.textContent=individual?`${sheets} separate sheet PDFs in a ZIP`:`1 PDF with ${sheets} ${plan.orientation.toLowerCase()} sheet${sheets===1?'':'s'}`;
+        const description=document.createElement('p');description.textContent=`${indices.length} selected pages · ${plan.count} pages per sheet · ${plan.orientation} · ${sheetOptions.margin} pt margins / ${sheetOptions.gap} pt gaps`;
+        const sequence=document.createElement('ol');sequence.className='split-sequence';sequence.setAttribute('aria-label','Output page order');
+        for(let start=0;start<indices.length;start+=plan.count){const item=document.createElement('li');item.textContent=`Sheet ${Math.floor(start/plan.count)+1}: pages ${indices.slice(start,start+plan.count).map(n=>n+1).join(', ')}`;sequence.append(item);}
+        output.append(heading,description,sequence);
+      }catch(error){heading.textContent=error.message;output.append(heading);}
+      return;
+    }
     heading.textContent=individual?`${indices.length} separate PDF${indices.length===1?'':'s'} in a ZIP`:`1 PDF with ${indices.length} selected page${indices.length===1?'':'s'}`;
     const description=document.createElement('p');description.textContent=individual?'Each selected page becomes its own file.':'Pages will appear in this order. Unselected pages are excluded.';
     const sequence=document.createElement('ol');sequence.className='split-sequence';sequence.setAttribute('aria-label','Output page order');
@@ -57,7 +72,7 @@ export function createPagePreview({root, getLibraries, onChange, onError}) {
 
   function updateWatermark(){
     const textInput=document.querySelector('#text');
-    const isWatermark=mode==='preview'&&textInput!==null;
+    const isWatermark=mode==='preview'&&textInput!==null&&document.querySelector('#watermarkType')?.value!=='image';
     const overlays=grid.querySelectorAll('.watermark-overlay');
     if(!isWatermark){
       overlays.forEach(el=>{el.textContent='';el.hidden=true;});
@@ -85,7 +100,13 @@ export function createPagePreview({root, getLibraries, onChange, onError}) {
     });
   }
 
-  function change(){onChange();}
+  function updateHistoryButtons(){
+    const undo=root.querySelector('#undo-organizer'),redo=root.querySelector('#redo-organizer');
+    if(undo)undo.disabled=!history.canUndo;if(redo)redo.disabled=!history.canRedo;
+  }
+  function undo(){if(mode!=='organize'||!history.canUndo)return;state=history.undo();render();onChange();}
+  function redo(){if(mode!=='organize'||!history.canRedo)return;state=history.redo();render();onChange();}
+  function change(){if(mode==='organize'){history.push(state);updateHistoryButtons();}onChange();}
 
   function move(index,offset){
     const position=state.findIndex(p=>p.index===index),next=position+offset;
@@ -101,7 +122,7 @@ export function createPagePreview({root, getLibraries, onChange, onError}) {
     observer?.disconnect();grid.replaceChildren();
     const current=version;
     root.dataset.mode=mode;
-    if(mode==='sheets')plan=sheetLayout(document.querySelector('#perSheet').value,document.querySelector('#sheetPaper').value);
+    if(mode==='sheets')plan=sheetLayout(readSheetOptions().perSheet,readSheetOptions().paper,readSheetOptions());
     observer=new IntersectionObserver(entries=>{
       for(const entry of entries)if(entry.isIntersecting){observer.unobserve(entry.target);const tile=entry.target,p=state.find(p=>p.index===Number(tile.dataset.index));
         queue=queue.then(async()=>{
@@ -176,7 +197,7 @@ export function createPagePreview({root, getLibraries, onChange, onError}) {
         if(position%plan.count===0){
           const figure=document.createElement('figure');figure.className='sheet-preview';
           const caption=document.createElement('figcaption');caption.textContent=`Sheet ${Math.floor(position/plan.count)+1} · ${plan.orientation}`;
-          sheetCells=document.createElement('div');sheetCells.className='sheet-cells';sheetCells.style.gridTemplateColumns=`repeat(${plan.columns},minmax(0,1fr))`;sheetCells.style.gridTemplateRows=`repeat(${plan.rows},minmax(0,1fr))`;sheetCells.style.aspectRatio=`${plan.width}/${plan.height}`;
+          sheetCells=document.createElement('div');sheetCells.className='sheet-cells';sheetCells.style.gridTemplateColumns=`repeat(${plan.columns},minmax(0,1fr))`;sheetCells.style.gridTemplateRows=`repeat(${plan.rows},minmax(0,1fr))`;sheetCells.style.aspectRatio=`${plan.width}/${plan.height}`;sheetCells.style.padding=`${plan.margin/plan.width*100}%`;sheetCells.style.rowGap=`${plan.gap/plan.height*100}%`;sheetCells.style.columnGap=`${plan.gap/plan.width*100}%`;sheetCells.dataset.borders=String(plan.borders);
           figure.append(caption,sheetCells);grid.append(figure);
         }
         sheetCells.append(tile);
@@ -186,7 +207,7 @@ export function createPagePreview({root, getLibraries, onChange, onError}) {
     status.textContent=mode==='sheets'?`${Math.ceil(doc.numPages/plan.count)} ${plan.orientation.toLowerCase()} sheet(s) · ${plan.count} pages per sheet · ${plan.columns} columns × ${plan.rows} rows. Last sheet keeps unused space blank.`:mode==='preview'?`${doc.numPages} pages. Original document preview; settings apply to the downloaded PDF.`:mode==='organize'?`${state.length} of ${doc.numPages} pages kept. Drag pages or use the arrow buttons. Remove and rotate individual pages below.`:`${doc.numPages} pages. Click thumbnails to ${mode==='remove'?'mark pages for removal':'select pages'} or enter ranges in settings.`;
     if(!state.length)status.textContent='No pages kept. Reset pages to start again.';
     syncSelection();
-    updateWatermark();
+    updateWatermark();updateHistoryButtons();
   }
 
   function selectAllPages(){
@@ -226,6 +247,12 @@ export function createPagePreview({root, getLibraries, onChange, onError}) {
       state=Array.from({length:doc.numPages},(_,index)=>({index,rotation:0}));
       const heading=document.createElement('h3');heading.textContent=mode==='sheets'?'Sheet layout preview':mode==='preview'?'Original document':mode==='organize'?'Arrange your pages':'Choose pages visually';
       root.replaceChildren(heading,status);
+      history.reset(state);
+      if(mode==='organize'){
+        const actions=document.createElement('div');actions.className='history-controls';
+        const undoButton=button('↶ Undo','Undo organizer edit',undo),redoButton=button('↷ Redo','Redo organizer edit',redo);
+        undoButton.id='undo-organizer';redoButton.id='redo-organizer';actions.append(undoButton,redoButton);root.append(actions);
+      }
       if(mode==='organize')root.append(button('Reset pages','Restore original page order and rotation',()=>{state=Array.from({length:doc.numPages},(_,index)=>({index,rotation:0}));render();change();}));
       if(mode==='split')root.append(output);root.append(grid);
 
@@ -240,7 +267,7 @@ export function createPagePreview({root, getLibraries, onChange, onError}) {
   }
 
   return {
-    load,reset,syncSelection,syncLayout(){if(mode==='sheets'&&doc)render();},updateWatermark,selectAllPages,clearAllPages,invertPages,
+    load,reset,syncSelection,undo,redo,syncLayout(){if(mode==='sheets'&&doc)render();},updateWatermark,selectAllPages,clearAllPages,invertPages,
     get layout(){return state.map(p=>({...p}));},
     get validSelection(){return !['split','extract','remove'].includes(mode)||!doc||!selection().error;},
     get loading(){return loading;},
