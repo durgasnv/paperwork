@@ -6,7 +6,7 @@ import {parsePages} from './engine.js';
 export function createPagePreview({root, getLibraries, onChange, onError}) {
   let sheetCells,plan;
   const history=createHistory();
-  let version=0, documentTask, doc, observer, state=[], mode, source, loading=false, dragIndex;
+  let version=0, documentTask, doc, observer, state=[], mode, source, loading=false, dragIndex, lastClickedIndex=null;
   let queue=Promise.resolve();
   const grid=document.createElement('div');
   const status=document.createElement('p');
@@ -18,7 +18,7 @@ export function createPagePreview({root, getLibraries, onChange, onError}) {
     observer?.disconnect();
     documentTask?.destroy().catch(()=>{});
     documentTask=doc=null;
-    history.reset([]);state=[];source=null;loading=false;queue=Promise.resolve();
+    history.reset([]);state=[];source=null;loading=false;queue=Promise.resolve();lastClickedIndex=null;
     const toolbar=document.querySelector('#stage-toolbar');
     if(toolbar)toolbar.hidden=true;
     root.replaceChildren();root.hidden=true;onChange();
@@ -188,10 +188,22 @@ export function createPagePreview({root, getLibraries, onChange, onError}) {
       }else if(mode==='preview'||mode==='sheets'){
         const label=document.createElement('strong');label.textContent=`Page ${p.index+1}`;tile.append(label);
       }else{
-        const select=button(`Page ${p.index+1}`,`${mode==='remove'?'Remove':'Select'} page ${p.index+1}`,()=>{
-          const set=selected();set.has(p.index)?set.delete(p.index):set.add(p.index);
+        const select=button(`Page ${p.index+1}`,`${mode==='remove'?'Remove':'Select'} page ${p.index+1}`,event=>{
+          const set=selected();
+          if(event&&event.shiftKey&&lastClickedIndex!==null&&lastClickedIndex!==p.index){
+            const start=Math.min(lastClickedIndex,p.index),end=Math.max(lastClickedIndex,p.index);
+            const targetState=!set.has(p.index);
+            for(let i=start;i<=end;i++){
+              if(targetState)set.add(i);
+              else set.delete(i);
+            }
+          }else{
+            set.has(p.index)?set.delete(p.index):set.add(p.index);
+          }
+          lastClickedIndex=p.index;
           const input=document.querySelector('#pages');input.value=[...set].sort((a,b)=>a-b).map(n=>n+1).join(', ');syncSelection();change();
-        });select.className='page-select';select.dataset.index=p.index;tile.append(select);preview.onclick=()=>select.click();preview.style.cursor='pointer';
+        });select.className='page-select';select.dataset.index=p.index;tile.append(select);
+        preview.onclick=e=>select.dispatchEvent(new MouseEvent('click',{bubbles:true,cancelable:true,shiftKey:e.shiftKey}));preview.style.cursor='pointer';
       }
       if(mode==='sheets'){
         if(position%plan.count===0){
