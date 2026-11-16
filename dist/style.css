@@ -200,7 +200,7 @@ body.workspace-open{overflow:hidden}
 #workspace-empty p{font-size:12px;line-height:1.8;color:var(--muted)}
 #workspace-empty>span:last-child{font:10px var(--mono);letter-spacing:1px;margin-top:24px}
 
-.workspace-actions{display:flex;align-items:center;gap:14px;background:var(--ink);color:var(--surface);padding:14px 25px}
+.workspace-actions{display:flex;align-items:center;gap:14px;background:var(--ink);color:var(--surface);padding:14px 25px calc(14px + env(safe-area-inset-bottom, 0px))}
 .workspace-feedback{flex:1;min-width:0}
 .workspace-hint{font:11px var(--mono);color:#bdc1b4}
 #error{font-size:12px;color:#ffb990;margin:0;max-height:65px;overflow:auto;line-height:1.6}
@@ -353,7 +353,7 @@ kbd{background:var(--paper);color:var(--ink);border:1px solid var(--line);border
   .workspace-settings #settings{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 18px}
   #settings>p,#settings .watermark-controls{grid-column:1/-1}
   .safe{margin-top:18px;padding-top:14px}
-  .workspace-actions{padding:12px 18px;gap:10px;flex-wrap:wrap}
+  .workspace-actions{padding:12px 18px calc(12px + env(safe-area-inset-bottom, 0px));gap:10px;flex-wrap:wrap}
   .workspace-feedback{flex-basis:100%}
   .workspace-hint{display:none}
   #run,#sticky-download{flex:1;text-align:center;min-width:0}
@@ -409,6 +409,8 @@ kbd{background:var(--paper);color:var(--ink);border:1px solid var(--line);border
   .stage-heading{align-items:start;flex-direction:column;gap:9px}
   .page-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
   .page-tile{padding:9px}
+  .page-actions button{min-height:36px;padding:6px;font-size:16px}
+  .page-select{min-height:36px}
   .page-image{height:160px}
   #run,#sticky-download{padding:12px;font-size:10px}
   .comparison-panes{grid-template-columns:1fr}
