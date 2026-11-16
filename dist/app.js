@@ -102,6 +102,21 @@ themeToggle?.addEventListener('click',()=>{
  try{localStorage.setItem('paperwork_theme',next);}catch(e){}
  updateThemeButton();
 });
+try{
+ const mediaDark=window.matchMedia('(prefers-color-scheme: dark)');
+ mediaDark.addEventListener('change',e=>{
+  if(!localStorage.getItem('paperwork_theme')){
+   document.documentElement.setAttribute('data-theme',e.matches?'dark':'light');
+   updateThemeButton();
+  }
+ });
+ window.addEventListener('storage',e=>{
+  if(e.key==='paperwork_theme'&&e.newValue){
+   document.documentElement.setAttribute('data-theme',e.newValue);
+   updateThemeButton();
+  }
+ });
+}catch(e){}
 
 let zoomLevel=1;
 const zoomLevelEl=$('#zoom-level');

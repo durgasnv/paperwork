@@ -36,6 +36,21 @@
     try{localStorage.setItem('paperwork_theme', next);}catch(e){}
     sync();
   };
+  try{
+    const mediaDark = window.matchMedia('(prefers-color-scheme: dark)');
+    mediaDark.addEventListener('change', function(e){
+      if(!localStorage.getItem('paperwork_theme')){
+        document.documentElement.setAttribute('data-theme', e.matches ? 'dark' : 'light');
+        sync();
+      }
+    });
+    window.addEventListener('storage', function(e){
+      if(e.key === 'paperwork_theme' && e.newValue){
+        document.documentElement.setAttribute('data-theme', e.newValue);
+        sync();
+      }
+    });
+  }catch(e){}
 })();
 </script>
 </body></html>
