@@ -26,12 +26,13 @@ Open http://localhost:5173 for the landing page or http://localhost:5173/app.htm
 - Visually organize pages: drag to reorder, rotate or remove individual pages, and reset to the original layout. Arrow buttons support keyboard and touch use.
 - Text watermarks with nine positions, size, color and opacity controls
 - Page numbering
+- Pages per sheet with automatic orientation, A4/Letter output and live sheet previews
 
 Files are limited to 50 MB each. Password-protected PDFs must be unlocked first. Image compression converts pages to JPEG, removing selectable text, forms, links and vector detail. Lossless optimization may not reduce an already optimized PDF. Compression returns the original when the result would be larger. Watermarks support Latin text through the standard Helvetica font. Large documents may require substantial browser memory.
 
 ## Validation
 
-`npm test` tests page selection validation, ordering, removal, rotation, and PDF serialization. `node scripts/browser-check.mjs` exercises all eleven tools and downloads in Chromium; adjust its browser path for your machine. `node scripts/comparison-check.mjs` checks comparison rendering, page navigation, zoom, actual savings and exported PDF validity across all three compression modes.
+`npm test` tests page selection validation, ordering, removal, rotation, and PDF serialization. `node scripts/browser-check.mjs` exercises all twelve tools and downloads in Chromium; adjust its browser path for your machine. `node scripts/comparison-check.mjs` checks comparison rendering, page navigation, zoom, actual savings and exported PDF validity across all three compression modes.
 
 ## Research
 
@@ -91,3 +92,11 @@ Landing CTAs lead into the dashboard; feature links can open a specific tool wit
 Split previews show a SELECTED badge and orange highlight for chosen source pages. The output summary updates when ranges, thumbnail selections or split mode change, showing the selected page order and whether the download is one PDF or separate PDFs in a ZIP. Invalid or empty ranges disable processing until corrected. The source grid continues to show all original pages so selections can be changed without reloading the file.
 
 `node scripts/split-check.mjs` checks rendered thumbnail pixels, input/change/click synchronization, displayed output order, real PDF and ZIP contents, invalid ranges, replacement PDFs and mobile layout.
+
+## Pages per sheet
+
+Open **Pages per sheet** from the Organize category (or `/app.html?tool=sheets`), add a PDF, and choose 1, 2, 4, 6, 9 or 16 pages per sheet. Orientation is automatic: 2 and 6 use landscape; 1, 4, 9 and 16 use portrait. Select A4 or Letter paper. The preview regroups pages immediately when the layout changes.
+
+Export preserves page content as PDF objects rather than rasterizing it. Source crop boxes and 90-degree rotations are respected. Pages flow left to right, top to bottom; the last sheet leaves unused positions blank. Interactive form widgets and annotations/links are not copied onto the combined sheets.
+
+`npm test` checks layout choices, dimensions, rotations and blank/partial sheets. `node scripts/sheets-check.mjs` checks live previews, exported page counts, automatic orientation, extracted text order, Letter paper and mobile layout.
