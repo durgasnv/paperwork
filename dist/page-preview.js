@@ -1,6 +1,8 @@
+import {sheetLayout} from './sheets.js';
 import {parsePages} from './engine.js';
 // Page state is kept separate from rendered thumbnails and exported PDF bytes.
 export function createPagePreview({root, getLibraries, onChange, onError}) {
+  let sheetCells,plan;
   let version=0, documentTask, doc, observer, state=[], mode, source, loading=false, dragIndex;
   let queue=Promise.resolve();
   const grid=document.createElement('div');
@@ -31,7 +33,7 @@ export function createPagePreview({root, getLibraries, onChange, onError}) {
   function selected(){return new Set(selection().indices);}
 
   function syncSelection(){
-    if(mode==='organize'||mode==='preview'||!doc)return;
+    if(mode==='organize'||mode==='preview'||mode==='sheets'||!doc)return;
     const {indices,error}=selection(),set=new Set(indices);
     grid.querySelectorAll('.page-select').forEach(button=>{
       const checked=set.has(Number(button.dataset.index));
@@ -98,6 +100,8 @@ export function createPagePreview({root, getLibraries, onChange, onError}) {
   function render(){
     observer?.disconnect();grid.replaceChildren();
     const current=version;
+    root.dataset.mode=mode;
+    if(mode==='sheets')plan=sheetLayout(document.querySelector('#perSheet').value,document.querySelector('#sheetPaper').value);
     observer=new IntersectionObserver(entries=>{
       for(const entry of entries)if(entry.isIntersecting){observer.unobserve(entry.target);const tile=entry.target,p=state.find(p=>p.index===Number(tile.dataset.index));
         queue=queue.then(async()=>{
@@ -128,7 +132,7 @@ export function createPagePreview({root, getLibraries, onChange, onError}) {
       watermarkOverlay.setAttribute('aria-hidden','true');
       preview.append(watermarkOverlay);
 
-      if(!['organize','preview'].includes(mode)){
+      if(!['organize','preview','sheets'].includes(mode)){
         const badge=document.createElement('span');badge.className='selection-badge';badge.setAttribute('aria-hidden','true');preview.append(badge);
       }
       tile.append(preview);
@@ -160,7 +164,7 @@ export function createPagePreview({root, getLibraries, onChange, onError}) {
           if(from<0)return;
           const [entry]=state.splice(from,1);state.splice(to,0,entry);dragIndex=undefined;render();change();
         };
-      }else if(mode==='preview'){
+      }else if(mode==='preview'||mode==='sheets'){
         const label=document.createElement('strong');label.textContent=`Page ${p.index+1}`;tile.append(label);
       }else{
         const select=button(`Page ${p.index+1}`,`${mode==='remove'?'Remove':'Select'} page ${p.index+1}`,()=>{
@@ -168,9 +172,18 @@ export function createPagePreview({root, getLibraries, onChange, onError}) {
           const input=document.querySelector('#pages');input.value=[...set].sort((a,b)=>a-b).map(n=>n+1).join(', ');syncSelection();change();
         });select.className='page-select';select.dataset.index=p.index;tile.append(select);preview.onclick=()=>select.click();preview.style.cursor='pointer';
       }
-      grid.append(tile);observer.observe(tile);
+      if(mode==='sheets'){
+        if(position%plan.count===0){
+          const figure=document.createElement('figure');figure.className='sheet-preview';
+          const caption=document.createElement('figcaption');caption.textContent=`Sheet ${Math.floor(position/plan.count)+1} · ${plan.orientation}`;
+          sheetCells=document.createElement('div');sheetCells.className='sheet-cells';sheetCells.style.gridTemplateColumns=`repeat(${plan.columns},minmax(0,1fr))`;sheetCells.style.gridTemplateRows=`repeat(${plan.rows},minmax(0,1fr))`;sheetCells.style.aspectRatio=`${plan.width}/${plan.height}`;
+          figure.append(caption,sheetCells);grid.append(figure);
+        }
+        sheetCells.append(tile);
+      }else grid.append(tile);
+      observer.observe(tile);
     }
-    status.textContent=mode==='preview'?`${doc.numPages} pages. Original document preview; settings apply to the downloaded PDF.`:mode==='organize'?`${state.length} of ${doc.numPages} pages kept. Drag pages or use the arrow buttons. Remove and rotate individual pages below.`:`${doc.numPages} pages. Click thumbnails to ${mode==='remove'?'mark pages for removal':'select pages'} or enter ranges in settings.`;
+    status.textContent=mode==='sheets'?`${Math.ceil(doc.numPages/plan.count)} ${plan.orientation.toLowerCase()} sheet(s) · ${plan.count} pages per sheet · ${plan.columns} columns × ${plan.rows} rows. Last sheet keeps unused space blank.`:mode==='preview'?`${doc.numPages} pages. Original document preview; settings apply to the downloaded PDF.`:mode==='organize'?`${state.length} of ${doc.numPages} pages kept. Drag pages or use the arrow buttons. Remove and rotate individual pages below.`:`${doc.numPages} pages. Click thumbnails to ${mode==='remove'?'mark pages for removal':'select pages'} or enter ranges in settings.`;
     if(!state.length)status.textContent='No pages kept. Reset pages to start again.';
     syncSelection();
     updateWatermark();
@@ -202,7 +215,7 @@ export function createPagePreview({root, getLibraries, onChange, onError}) {
   }
 
   async function load(file,tool){
-    reset();if(!file||!['organize','split','extract','remove','watermark','rotate','numbers','jpg'].includes(tool))return;
+    reset();if(!file||!['organize','split','extract','remove','watermark','rotate','numbers','jpg','sheets'].includes(tool))return;
     source=file;mode=['watermark','rotate','numbers','jpg'].includes(tool)?'preview':tool;loading=true;root.hidden=false;status.textContent='Reading PDF pages…';root.append(status);onChange();const current=version;
     try{
       const {pdfjs}=await getLibraries();const data=new Uint8Array(await file.arrayBuffer());if(current!==version)return;
@@ -211,7 +224,7 @@ export function createPagePreview({root, getLibraries, onChange, onError}) {
       task.onPassword=()=>{task.destroy().catch(()=>{});};
       const loaded=await task.promise;if(current!==version){loaded.destroy().catch(()=>{});return;}doc=loaded;
       state=Array.from({length:doc.numPages},(_,index)=>({index,rotation:0}));
-      const heading=document.createElement('h3');heading.textContent=mode==='preview'?'Original document':mode==='organize'?'Arrange your pages':'Choose pages visually';
+      const heading=document.createElement('h3');heading.textContent=mode==='sheets'?'Sheet layout preview':mode==='preview'?'Original document':mode==='organize'?'Arrange your pages':'Choose pages visually';
       root.replaceChildren(heading,status);
       if(mode==='organize')root.append(button('Reset pages','Restore original page order and rotation',()=>{state=Array.from({length:doc.numPages},(_,index)=>({index,rotation:0}));render();change();}));
       if(mode==='split')root.append(output);root.append(grid);
@@ -227,7 +240,7 @@ export function createPagePreview({root, getLibraries, onChange, onError}) {
   }
 
   return {
-    load,reset,syncSelection,updateWatermark,selectAllPages,clearAllPages,invertPages,
+    load,reset,syncSelection,syncLayout(){if(mode==='sheets'&&doc)render();},updateWatermark,selectAllPages,clearAllPages,invertPages,
     get layout(){return state.map(p=>({...p}));},
     get validSelection(){return !['split','extract','remove'].includes(mode)||!doc||!selection().error;},
     get loading(){return loading;},

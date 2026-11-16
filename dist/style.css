@@ -435,3 +435,10 @@ kbd{background:var(--paper);color:var(--ink);border:1px solid var(--line);border
   .selection-badge{font-size:8px;padding:4px}
   .split-output{padding:14px}
 }
+#page-preview[data-mode=sheets] .page-grid{display:flex;flex-wrap:wrap;align-items:start;gap:24px}
+.sheet-preview{margin:0;width:min(100%,440px);min-width:0}
+.sheet-preview figcaption{font:11px var(--mono);margin-bottom:10px}
+.sheet-cells{display:grid;gap:8px;background:white;border:1px solid #afb4a3;padding:10px;box-shadow:0 3px 8px #20291c12;overflow:hidden}
+.sheet-cells .page-tile{padding:0;border:0;box-shadow:none;background:#f2f2ec;position:relative;min-height:0;overflow:hidden}
+.sheet-cells .page-image{height:100%;width:100%;margin:0;background:transparent}
+.sheet-cells .page-tile strong{position:absolute;bottom:3px;right:3px;background:#fffef9db;font:9px var(--mono);padding:2px;margin:0;pointer-events:none}
