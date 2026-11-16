@@ -157,7 +157,11 @@ body.workspace-open{overflow:hidden}
 .dropzone strong{font-size:13px}
 .dropzone>span:not(.upload-icon){font:10px/1.7 var(--mono);color:var(--muted)}
 .queue-label{font:10px var(--mono);letter-spacing:1px;color:var(--muted);margin-bottom:8px}
-.file{display:flex;align-items:center;gap:8px;padding:11px 0;border-bottom:1px solid var(--line);font-size:11px}
+.file{display:flex;align-items:center;gap:8px;padding:11px 0;border-bottom:1px solid var(--line);font-size:11px;transition:background .15s}
+.file-grip{cursor:grab;color:var(--muted);font-size:12px;user-select:none;padding-right:2px}
+.file.dragging-file{opacity:.35;background:var(--paper)}
+.file.drop-above{border-top:2px solid var(--accent)!important}
+.file.drop-below{border-bottom:2px solid var(--accent)!important}
 .file span{flex:1;min-width:0;overflow-wrap:anywhere}
 .file small{color:var(--muted);white-space:nowrap;font-size:10px}
 .file button{background:var(--paper);border:1px solid var(--line);padding:4px 7px}
