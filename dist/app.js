@@ -70,7 +70,16 @@ function toggleShortcuts(){
  else shortcutsModal.showModal();
 }
 $('#close-shortcuts')?.addEventListener('click',()=>shortcutsModal?.close());
+$('#btn-shortcuts')?.addEventListener('click',toggleShortcuts);
 shortcutsModal?.addEventListener('click',e=>{if(e.target===shortcutsModal)shortcutsModal.close();});
+$('#clear-search')?.addEventListener('click',()=>{
+ const searchInput=$('#search');
+ if(searchInput){
+  searchInput.value='';
+  render();
+  searchInput.focus();
+ }
+});
 
 document.addEventListener('keydown',e=>{
  if(e.key==='/'&&!dialog.open&&!shortcutsModal?.open&&e.target.tagName!=='INPUT'&&e.target.tagName!=='TEXTAREA'){

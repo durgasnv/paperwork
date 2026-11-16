@@ -95,6 +95,9 @@ main{max-width:1480px;margin:auto;padding:32px 4% 0}
 .filter-note{font:10px/1.8 var(--mono);color:var(--muted);margin-top:35px;letter-spacing:.5px}
 
 .directory-results{padding:25px 0 25px 24px}
+#empty{font:12px/1.8 var(--mono);color:var(--muted);padding:24px 0}
+#clear-search{background:var(--paper);border:1px solid var(--line);padding:5px 10px;font:700 11px var(--mono);cursor:pointer;margin-left:8px;transition:all .15s}
+#clear-search:hover{background:var(--accent);color:#1e201e;border-color:var(--ink)}
 .grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;counter-reset:tool}
 .card{background:var(--surface);border:1px solid var(--line);padding:20px;min-height:160px;text-align:left;position:relative;counter-increment:tool;box-shadow:2px 2px 0 var(--line);transition:border-color .15s,background .15s,transform .15s,box-shadow .15s}
 .card:hover{border-color:var(--ink);background:#fff4e9;transform:translateY(-2px);box-shadow:3px 3px 0 var(--ink)}
