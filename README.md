@@ -63,7 +63,7 @@ Only the selected file pair is opened for comparison. Switching files, changing 
 
 ## Custom text watermarks
 
-Open **Watermark PDF**, choose a PDF, and enter up to 80 characters of Latin text. Choose one of nine positions, a text size from 8–120 points, a color, and opacity from 5–100%. The watermark is applied to every page and aligned to its visible crop box, including pages rotated by 90, 180 or 270 degrees. Long text shrinks to stay inside each page. Changing a setting invalidates the previous download; process the document again to export the new style. Image watermarks and custom fonts are not included.
+Open **Watermark PDF**, choose a PDF, and enter up to 80 characters of Latin text. Choose one of nine positions, a text size from 8–120 points, a color, and opacity from 5–100%. The watermark is applied to every page and aligned to its visible crop box, including pages rotated by 90, 180 or 270 degrees. Long text shrinks to stay inside each page. Changing a setting invalidates the previous download; process the document again to export the new style. PNG/JPG image watermarks are also available; custom fonts are not included.
 
 `npm test` covers watermark validation, placement on rotated/cropped pages, long-text fitting and PDF color/opacity operators. `node scripts/watermark-check.mjs` verifies the controls and exported PDF in Chromium; adjust the browser executable path for your machine.
 
@@ -95,8 +95,18 @@ Split previews show a SELECTED badge and orange highlight for chosen source page
 
 ## Pages per sheet
 
-Open **Pages per sheet** from the Organize category (or `/app.html?tool=sheets`), add a PDF, and choose 1, 2, 4, 6, 9 or 16 pages per sheet. Orientation is automatic: 2 and 6 use landscape; 1, 4, 9 and 16 use portrait. Select A4 or Letter paper. The preview regroups pages immediately when the layout changes.
+Open **Pages per sheet** from the Organize category (or `/app.html?tool=sheets`), add a PDF, and choose 1, 2, 4, 6, 9 or 16 pages per sheet. Auto orientation uses landscape for 2 and 6, and portrait for 1, 4, 9 and 16. You can override it with Portrait or Landscape. Select A4 or Letter paper. The preview regroups pages immediately when the layout changes.
 
 Export preserves page content as PDF objects rather than rasterizing it. Source crop boxes and 90-degree rotations are respected. Pages flow left to right, top to bottom; the last sheet leaves unused positions blank. Interactive form widgets and annotations/links are not copied onto the combined sheets.
 
 `npm test` checks layout choices, dimensions, rotations and blank/partial sheets. `node scripts/sheets-check.mjs` checks live previews, exported page counts, automatic orientation, extracted text order, Letter paper and mobile layout.
+
+## Advanced document workflows
+
+- **Split onto sheets:** select page ranges in Split, then choose pages per sheet, paper, orientation, margin, gap and borders. Keep original pages preserves the existing split behavior. Combined output creates one PDF of sheets; separate output creates a ZIP of one PDF per sheet. The selection summary shows which source pages belong to each sheet.
+- **Sheet controls:** Auto, Portrait or Landscape orientation; margins 0–72 points; gaps 0–36 points; optional cell borders. Sheet previews update immediately.
+- **Actual output preview:** after processing, choose Preview finished PDF. It renders the same PDF bytes offered for download, with page navigation and zoom. For PDF ZIPs, use Output file to inspect each entry. Compression also retains its original/result comparison. Changes to files, settings or page edits invalidate previous output. JPG ZIPs have no PDF preview.
+- **Organizer undo/redo:** undo and redo page moves, removals, rotations and resets. Ctrl/Cmd+Z, Ctrl/Cmd+Shift+Z and Ctrl/Cmd+Y work while the organizer is active and focus is outside text fields. History holds up to 100 states and resets when the document changes. A new edit after undo discards the redo branch.
+- **Image watermarks:** choose Image in Watermark PDF, upload PNG/JPG up to 5 MB, set image width (5–80% of page), position and opacity. PNG transparency is preserved. The finished PDF preview shows the actual result; the approximate text overlay is hidden in image mode.
+
+`node scripts/extended-check.mjs` exercises these combined browser flows and exported PDF/ZIP content. `tests/extended.test.mjs` covers sheet options, undo/redo branching, and image watermark validation and embedding. Offline installation is not implemented.
