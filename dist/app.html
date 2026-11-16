@@ -80,6 +80,25 @@
   </div>
 </dialog>
 
+<dialog id="privacy-modal" class="shortcuts-modal" aria-labelledby="privacy-title">
+  <div class="shortcuts-card">
+    <div class="shortcuts-header">
+      <h3 id="privacy-title">Local & Private</h3>
+      <button id="close-privacy" type="button" aria-label="Close privacy dialog">×</button>
+    </div>
+    <div class="privacy-modal-body">
+      <p><strong>◈ Your files never leave your device.</strong></p>
+      <p>All PDF processing, rendering, and previews execute entirely locally in your browser using Web Workers and local memory.</p>
+      <ul class="privacy-modal-points">
+        <li><span>Zero uploads</span>No server-side document processing queue</li>
+        <li><span>No tracking</span>No accounts, telemetry, or analytics cookies</li>
+        <li><span>Direct downloads</span>Exported PDFs are assembled directly in memory</li>
+      </ul>
+    </div>
+    <p class="shortcuts-foot">Press <kbd>Esc</kbd> to return.</p>
+  </div>
+</dialog>
+
 <div id="global-drag-overlay" class="global-drag-overlay" hidden>
   <div class="drag-overlay-box">
     <span class="drag-icon">↑</span>

@@ -95,7 +95,15 @@ document.addEventListener('keydown',e=>{
  }
 });
 
-$('#privacy').onclick=()=>{alert('Paperwork processes files locally in your browser. No document uploads, accounts, or analytics. Compression and image conversion use your device’s memory.');};
+const privacyModal=$('#privacy-modal');
+function togglePrivacy(){
+ if(!privacyModal)return;
+ if(privacyModal.open)privacyModal.close();
+ else privacyModal.showModal();
+}
+$('#privacy')?.addEventListener('click',togglePrivacy);
+$('#close-privacy')?.addEventListener('click',()=>privacyModal?.close());
+privacyModal?.addEventListener('click',e=>{if(e.target===privacyModal)privacyModal.close();});
 
 const themeToggle=$('#theme-toggle');
 function updateThemeButton(){
