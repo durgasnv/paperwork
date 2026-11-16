@@ -227,6 +227,9 @@ progress{accent-color:var(--accent);max-width:100%}
 .page-tile.drop-right{border-right:4px solid var(--accent)!important}
 .page-image{height:calc(210px * var(--page-zoom, 1));display:flex;align-items:center;justify-content:center;background:#eeeee6;overflow:hidden;position:relative;margin-bottom:10px}
 [data-theme="dark"] .page-image{background:#2a2c27}
+.page-image.loading-shimmer{background:linear-gradient(90deg,var(--paper) 0%,#e0ded5 50%,var(--paper) 100%);background-size:200% 100%;animation:thumbnail-shimmer 1.5s ease-in-out infinite}
+[data-theme="dark"] .page-image.loading-shimmer{background:linear-gradient(90deg,#20221e 0%,#2c2f29 50%,#20221e 100%);background-size:200% 100%}
+@keyframes thumbnail-shimmer{0%{background-position:200% 0}100%{background-position:-200% 0}}
 .page-image canvas{max-width:100%;max-height:100%;object-fit:contain}
 .thumbnail-note{position:absolute;font:10px var(--mono);text-align:center;padding:5px}
 

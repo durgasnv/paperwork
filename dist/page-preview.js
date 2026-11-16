@@ -135,15 +135,16 @@ export function createPagePreview({root, getLibraries, onChange, onError}) {
             const sized=page.getViewport({scale:Math.min(1,180/Math.max(view.width,view.height)),rotation:(page.rotate+p.rotation)%360});
             canvas.width=Math.ceil(sized.width);canvas.height=Math.ceil(sized.height);
             await page.render({canvasContext:canvas.getContext('2d'),viewport:sized,background:'white'}).promise;
+            preview.classList.remove('loading-shimmer');
             tile.querySelector('.thumbnail-note').hidden=true;
-          }catch(e){if(current===version&&tile.isConnected)tile.querySelector('.thumbnail-note').textContent='Preview unavailable';}
+          }catch(e){if(current===version&&tile.isConnected){preview.classList.remove('loading-shimmer');tile.querySelector('.thumbnail-note').textContent='Preview unavailable';}}
         });
       }
     },{rootMargin:'150px'});
 
     for(const [position,p] of state.entries()){
       const tile=document.createElement('article');tile.className='page-tile';tile.dataset.index=p.index;
-      const preview=document.createElement('div');preview.className='page-image';
+      const preview=document.createElement('div');preview.className='page-image loading-shimmer';
       const canvas=document.createElement('canvas');canvas.setAttribute('role','img');canvas.setAttribute('aria-label',`Preview of original page ${p.index+1}`);canvas.width=1;canvas.height=1;
       const note=document.createElement('span');note.className='thumbnail-note';note.textContent='Loading preview…';
       preview.append(canvas,note);
