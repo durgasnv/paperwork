@@ -17,6 +17,10 @@ try{
  await page.locator('#search').fill('watermark');assert.equal(await page.locator('#empty').isVisible(),true);
  await page.locator('[data-filter="All tools"]').click();assert.equal(await page.locator('.card').count(),1);
  await page.locator('#search').fill('');assert.equal(await page.locator('.card').count(),12);
+ await page.locator('#search').fill('turn pages upside down');await page.locator('#search-results [data-index="0"]').waitFor();
+ assert.match(await page.locator('#search-results [data-index="0"]').textContent(),/Rotate PDF/);
+ await page.locator('#search').press('Enter');assert.equal(await page.locator('#toolTitle').textContent(),'Rotate PDF');assert.equal(await page.locator('#angle').inputValue(),'180');await page.locator('#close').click();
+ await page.locator('#search').fill('');
  await page.locator('[data-launch="compress"]').click();assert.equal(await page.locator('#toolTitle').textContent(),'Compress PDF');await page.locator('#close').click();
  await page.locator('[data-launch="organize"]').click();
  await page.locator('#files').setInputFiles({name:'ideas.pdf',mimeType:'application/pdf',buffer:content});
@@ -43,7 +47,7 @@ try{
   if(width===390)await page.screenshot({path:'/tmp/paperwork-workspace-mobile.png',fullPage:false});
  }
  await page.keyboard.press('Escape');assert.equal(await page.locator('#workspace').isVisible(),false);
- assert.equal(await page.locator('body').evaluate(n=>n.classList.contains('workspace-open')),false);
+ await page.waitForFunction(()=>!document.body.classList.contains('workspace-open'),null,{timeout:2000});
  await page.locator('[data-tool="compress"]').click();assert.equal(await page.locator('#filelist .file').count(),0);
  await page.locator('#close').click();assert.deepEqual(errors,[]);
  console.log('Full-page workspace, desktop columns, persistent actions, compatible file switching, read-only previews, download cleanup, Escape and 320/390/768px layouts passed.');

@@ -6,6 +6,7 @@ import {arrangeSheets,sheetLayout} from './sheets.js';
 import {processBatch} from './batch.js';
 import {createCompressionComparison} from './comparison.js';
 import {createPagePreview} from './page-preview.js';
+import {createPalette,matchTools,TOOL_INDEX} from './palette.js';
 const tools=[
  ['merge','Merge PDF','Bring your PDFs together in the order you want.','Organize','⇉','#eaf0e2','#718a50','POPULAR'],
  ['split','Split PDF','A whole document. Just the pages you need.','Organize','✂','#f8e9df','#bd865d','POPULAR'],
@@ -52,15 +53,30 @@ function settingsChanged(event){
 $('#settings').addEventListener('input',settingsChanged);
 $('#settings').addEventListener('change',settingsChanged);
 
+const toolMeta=id=>TOOL_INDEX.find(t=>t.id===id)||{key:'',group:''};
 function render(){
- const query=$('#search').value.toLowerCase();
- const list=tools.filter(t=>(category==='All tools'||t[3]===category)&&(t[1]+' '+t[2]).toLowerCase().includes(query));
- $('#grid').innerHTML=list.map(t=>`<button class="card" data-tool="${t[0]}" style="--tint:${t[5]};--color:${t[6]}"><span class="icon">${t[4]}</span><span class="arrow">↗</span><h3>${t[1]}</h3><p>${t[2]}</p>${t[7]?`<span class="tag">${t[7]}</span>`:''}</button>`).join('');
+ const query=$('#search').value.trim();
+ const matches=query?matchTools(query):null,rank=matches&&new Map(matches.map((m,i)=>[m.id,i]));
+ let list=tools.filter(t=>(category==='All tools'||t[3]===category)&&(!rank||rank.has(t[0])));
+ if(rank)list.sort((a,b)=>rank.get(a[0])-rank.get(b[0]));
+ $('#grid').innerHTML=list.map((t,i)=>{const m=toolMeta(t[0]);return `<button class="card${rank&&i===0?' is-match':''}" data-tool="${t[0]}"><span class="card-top"><span>${t[3].toLowerCase()}${t[7]?`<span class="tag">· ${t[7].toLowerCase()}</span>`:''}</span><kbd>${m.key}</kbd></span><span class="card-body"><h3>${t[1]}</h3><p>${t[2]}</p></span></button>`;}).join('');
  $('#empty').hidden=!!list.length;
 }
 render();
-$('#search').oninput=render;
+$('#search').addEventListener('input',render);
 document.querySelectorAll('[data-filter]').forEach(b=>b.onclick=()=>{category=b.dataset.filter;document.querySelector('.tabs .active').classList.remove('active');b.classList.add('active');render();});
+
+// Plain-language command box: matching tools pop up under the search as you type.
+const paletteEl=$('#palette');
+function setPaletteOpen(on){paletteEl.classList.toggle('is-open',on);$('#search').setAttribute('aria-expanded',on);}
+const palette=createPalette({input:$('#search'),list:$('#search-results'),limit:5,onPick:(result)=>{
+ setPaletteOpen(false);$('#search').blur();openWithParams(result.id,result.params);return true;
+}});
+$('#search').addEventListener('input',()=>setPaletteOpen(!!$('#search').value.trim()));
+$('#search').addEventListener('focus',()=>setPaletteOpen(!!$('#search').value.trim()));
+document.addEventListener('pointerdown',e=>{if(!paletteEl.contains(e.target))setPaletteOpen(false);});
+$('#search').addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#search').value){setPaletteOpen(false);$('#search').blur();render();}if(e.key==='Enter')render();});
+$('#chips')?.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;palette.set(b.textContent);render();$('#search').focus();setPaletteOpen(true);});
 $('#grid').onclick=e=>{const b=e.target.closest('[data-tool]');if(b)open(b.dataset.tool)};
 
 const shortcutsModal=$('#shortcuts-modal');
@@ -82,6 +98,10 @@ $('#clear-search')?.addEventListener('click',()=>{
 });
 
 document.addEventListener('keydown',e=>{
+ if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='k'&&!busy){
+  e.preventDefault();if(dialog.open)dialog.close();shortcutsModal?.close();privacyModal?.close();
+  $('#search').focus();$('#search').select();$('#palette').scrollIntoView({block:'center',behavior:'smooth'});return;
+ }
  if(e.key==='/'&&!dialog.open&&!shortcutsModal?.open&&e.target.tagName!=='INPUT'&&e.target.tagName!=='TEXTAREA'){
   e.preventDefault();$('#search').focus();
  }
@@ -104,36 +124,6 @@ function togglePrivacy(){
 $('#privacy')?.addEventListener('click',togglePrivacy);
 $('#close-privacy')?.addEventListener('click',()=>privacyModal?.close());
 privacyModal?.addEventListener('click',e=>{if(e.target===privacyModal)privacyModal.close();});
-
-const themeToggle=$('#theme-toggle');
-function updateThemeButton(){
- if(!themeToggle)return;
- const isDark=document.documentElement.getAttribute('data-theme')==='dark';
- themeToggle.textContent=isDark?'☼ Light':'☾ Dark';
-}
-updateThemeButton();
-themeToggle?.addEventListener('click',()=>{
- const isDark=document.documentElement.getAttribute('data-theme')==='dark';
- const next=isDark?'light':'dark';
- document.documentElement.setAttribute('data-theme',next);
- try{localStorage.setItem('paperwork_theme',next);}catch(e){}
- updateThemeButton();
-});
-try{
- const mediaDark=window.matchMedia('(prefers-color-scheme: dark)');
- mediaDark.addEventListener('change',e=>{
-  if(!localStorage.getItem('paperwork_theme')){
-   document.documentElement.setAttribute('data-theme',e.matches?'dark':'light');
-   updateThemeButton();
-  }
- });
- window.addEventListener('storage',e=>{
-  if(e.key==='paperwork_theme'&&e.newValue){
-   document.documentElement.setAttribute('data-theme',e.newValue);
-   updateThemeButton();
-  }
- });
-}catch(e){}
 
 let zoomLevel=1;
 const zoomLevelEl=$('#zoom-level');
@@ -328,8 +318,15 @@ for(const tool of tools){
 
 $('#launchpad').onclick=e=>{const button=e.target.closest('[data-launch]');if(button)open(button.dataset.launch);};
 
-const requestedTool=new URLSearchParams(location.search).get('tool');
-if(tools.some(tool=>tool[0]===requestedTool))open(requestedTool);
+// Open a tool and pre-fill anything the request already told us (pages, angle).
+function openWithParams(id,params={}){
+ if(!tools.some(tool=>tool[0]===id))return;
+ open(id);
+ if(params.pages&&$('#pages')){$('#pages').value=params.pages;$('#pages').dispatchEvent(new Event('input',{bubbles:true}));}
+ if(params.angle&&$('#angle')&&[...$('#angle').options].some(o=>o.value===params.angle)){$('#angle').value=params.angle;$('#angle').dispatchEvent(new Event('change',{bubbles:true}));}
+}
+const query=new URLSearchParams(location.search),requestedTool=query.get('tool');
+if(tools.some(tool=>tool[0]===requestedTool))openWithParams(requestedTool,{pages:query.get('pages')&&/^[\d,\-\s]+$/.test(query.get('pages'))?query.get('pages'):undefined,angle:query.get('angle')||undefined});
 
 document.addEventListener('keydown',event=>{
  if(!dialog.open||busy||active?.[0]!=='organize'||!(event.ctrlKey||event.metaKey)||['INPUT','TEXTAREA','SELECT'].includes(event.target.tagName))return;
