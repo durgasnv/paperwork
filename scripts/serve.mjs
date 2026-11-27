@@ -5,7 +5,7 @@ import {extname,join,normalize,resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
 
 const root=resolve('dist');
-const types={'.html':'text/html; charset=utf-8','.js':'text/javascript','.mjs':'text/javascript','.css':'text/css','.json':'application/json','.png':'image/png','.svg':'image/svg+xml','.md':'text/plain','.LICENSE':'text/plain'};
+const types={'.html':'text/html; charset=utf-8','.js':'text/javascript','.mjs':'text/javascript','.css':'text/css','.json':'application/json','.png':'image/png','.svg':'image/svg+xml','.webmanifest':'application/manifest+json','.md':'text/plain','.LICENSE':'text/plain'};
 
 export function serve(port=5173){
  const server=createServer(async(req,res)=>{

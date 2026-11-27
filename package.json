@@ -5,7 +5,9 @@
   "type": "module",
   "scripts": {
     "build": "node scripts/build.mjs",
+    "predev": "node scripts/precache.mjs",
     "dev": "node scripts/serve.mjs",
+    "pretest": "node scripts/precache.mjs",
     "test": "node --test tests/unit/",
     "test:browser": "node tests/browser/run.mjs"
   },
