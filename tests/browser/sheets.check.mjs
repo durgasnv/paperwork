@@ -1,9 +1,9 @@
-import {chromium} from '@playwright/test';
+import {launch} from './browser.mjs';
 import {PDFDocument,degrees} from 'pdf-lib';
 import {readFile} from 'node:fs/promises';
 import assert from 'node:assert/strict';
 const source=await PDFDocument.create();for(let n=1;n<=7;n++){const p=source.addPage([300,400]);if(n!==4)p.drawText(`PAGE ${n}`,{x:40,y:200,size:25});p.setRotation(degrees(((n-1)%4)*90));}
-const browser=await chromium.launch({executablePath:'/home/durga/.cache/ms-playwright/chromium-1248/chrome-linux64/chrome',headless:true,args:['--no-sandbox']});
+const browser=await launch();
 try{
  const page=await browser.newPage({viewport:{width:1440,height:1000}}),errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.goto('http://localhost:5173/app.html?tool=sheets');await page.locator('#files').setInputFiles({name:'seven.pdf',mimeType:'application/pdf',buffer:Buffer.from(await source.save())});

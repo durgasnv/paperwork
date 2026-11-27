@@ -4,9 +4,10 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "python3 -m http.server 5173 --directory dist",
-    "test": "node --test tests/*.test.mjs",
-    "build": "node scripts/build.mjs"
+    "build": "node scripts/build.mjs",
+    "dev": "node scripts/serve.mjs",
+    "test": "node --test tests/unit/",
+    "test:browser": "node tests/browser/run.mjs"
   },
   "dependencies": {
     "fflate": "0.8.3",
@@ -15,5 +16,9 @@
   },
   "devDependencies": {
     "@playwright/test": "1.56.1"
+  },
+  "description": "Private, in-browser PDF tools: merge, split, compress, organize and more.",
+  "engines": {
+    "node": ">=20"
   }
 }

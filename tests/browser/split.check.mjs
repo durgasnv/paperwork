@@ -1,11 +1,11 @@
-import {chromium} from '@playwright/test';
+import {launch} from './browser.mjs';
 import {PDFDocument} from 'pdf-lib';
 import {readFile} from 'node:fs/promises';
 import {unzipSync} from 'fflate';
 import assert from 'node:assert/strict';
 const doc=await PDFDocument.create();for(let n=1;n<=6;n++){const page=doc.addPage([300+n*20,500]);page.drawText(`ORIGINAL PAGE ${n}`,{x:25,y:260,size:22});}
 const content=Buffer.from(await doc.save());
-const browser=await chromium.launch({executablePath:'/home/durga/.cache/ms-playwright/chromium-1248/chrome-linux64/chrome',headless:true,args:['--no-sandbox']});
+const browser=await launch();
 try{
  const page=await browser.newPage({viewport:{width:1440,height:1000}}),errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.goto('http://localhost:5173/app.html?tool=split');

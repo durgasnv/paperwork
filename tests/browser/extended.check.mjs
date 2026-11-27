@@ -1,6 +1,6 @@
-import {chromium} from '@playwright/test';import * as pdf from 'pdf-lib';import {readFile} from 'node:fs/promises';import {unzipSync} from 'fflate';import assert from 'node:assert/strict';
+import {launch} from './browser.mjs';import * as pdf from 'pdf-lib';import {readFile} from 'node:fs/promises';import {unzipSync} from 'fflate';import assert from 'node:assert/strict';
 const doc=await pdf.PDFDocument.create();for(let n=1;n<=5;n++)doc.addPage([300+n*20,500]).drawText(`SOURCE ${n}`,{x:20,y:240,size:24});const content=Buffer.from(await doc.save());
-const browser=await chromium.launch({executablePath:'/home/durga/.cache/ms-playwright/chromium-1248/chrome-linux64/chrome',headless:true,args:['--no-sandbox']});
+const browser=await launch();
 try{
  const page=await browser.newPage({viewport:{width:1440,height:1000}}),errors=[];page.on('pageerror',e=>errors.push(e.message));
  const open=async tool=>{await page.goto(`http://localhost:5173/app.html?tool=${tool}`);await page.locator('#files').setInputFiles({name:'source.pdf',mimeType:'application/pdf',buffer:content});};

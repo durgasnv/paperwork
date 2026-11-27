@@ -1,9 +1,9 @@
-import {chromium} from '@playwright/test';
+import {launch} from './browser.mjs';
 import {PDFDocument} from 'pdf-lib';
 import assert from 'node:assert/strict';
 const doc=await PDFDocument.create();for(let n=1;n<=5;n++){const p=doc.addPage([400,550]);p.drawText(`YOUR NEXT BIG IDEA / ${n}`,{x:40,y:480,size:16});p.drawText('Make room for what matters.',{x:40,y:400,size:18});}
 const content=Buffer.from(await doc.save());
-const browser=await chromium.launch({executablePath:'/home/durga/.cache/ms-playwright/chromium-1248/chrome-linux64/chrome',headless:true,args:['--no-sandbox']});
+const browser=await launch();
 try{
  const page=await browser.newPage({viewport:{width:1440,height:1000}}),errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.goto('http://localhost:5173/app.html');

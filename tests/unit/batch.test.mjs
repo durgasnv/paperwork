@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {processBatch} from '../dist/batch.js';
+import {processBatch} from '../../dist/batch.js';
 const file=(name,length=10)=>({name,arrayBuffer:async()=>new Uint8Array(length).buffer});
 test('batch continues after a failed input and runs sequentially',async()=>{
  let running=0,peak=0;const events=[];

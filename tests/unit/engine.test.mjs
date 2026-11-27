@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as pdf from 'pdf-lib';
-import {parsePages,transform} from '../dist/engine.js';
+import {parsePages,transform} from '../../dist/engine.js';
 async function fixture(count){const d=await pdf.PDFDocument.create();for(let i=0;i<count;i++)d.addPage([300+i,400]);return d.save();}
 test('range parsing checks boundaries, syntax, duplicate pages and order',()=>{assert.deepEqual(parsePages('3, 1-2, 2',3),[2,0,1]);for(const v of ['0','4','2-1','a','1,',''])assert.throws(()=>parsePages(v,3));});
 test('merge preserves source order and dimensions',async()=>{const out=await transform(pdf,'merge',[await fixture(2),await fixture(1)]);const d=await pdf.PDFDocument.load(out);assert.equal(d.getPageCount(),3);assert.deepEqual(d.getPages().map(p=>p.getWidth()),[300,301,300]);});

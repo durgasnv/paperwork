@@ -1,9 +1,9 @@
-import {chromium} from '@playwright/test';
+import {launch} from './browser.mjs';
 import * as pdf from 'pdf-lib';
 import {readFile} from 'node:fs/promises';
 import assert from 'node:assert/strict';
 const doc=await pdf.PDFDocument.create();doc.addPage([400,550]);doc.addPage([400,550]).setRotation(pdf.degrees(90));
-const browser=await chromium.launch({executablePath:'/home/durga/.cache/ms-playwright/chromium-1248/chrome-linux64/chrome',headless:true,args:['--no-sandbox']});
+const browser=await launch();
 try{
  const page=await browser.newPage({viewport:{width:1440,height:1100}}),errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.goto('http://localhost:5173/app.html');await page.locator('[data-tool="watermark"]').click();

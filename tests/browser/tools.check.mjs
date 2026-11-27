@@ -1,10 +1,10 @@
-import {chromium} from '@playwright/test';
+import {launch} from './browser.mjs';
 import {PDFDocument} from 'pdf-lib';
 import {unzipSync,strFromU8} from 'fflate';
 import {writeFile,readFile} from 'node:fs/promises';
 import assert from 'node:assert/strict';
 const doc=await PDFDocument.create();doc.addPage([300,400]);doc.addPage([400,500]);await writeFile('/tmp/paperwork-fixture.pdf',await doc.save());
-const browser=await chromium.launch({executablePath:'/home/durga/.cache/ms-playwright/chromium-1248/chrome-linux64/chrome',headless:true,args:['--no-sandbox']});
+const browser=await launch();
 const page=await browser.newPage({viewport:{width:1440,height:1100}});const errors=[];page.on('pageerror',e=>errors.push(e.message));await page.goto('http://localhost:5173/app.html');await page.screenshot({path:'/tmp/paperwork-desktop.png',fullPage:true});
 assert.equal(await page.locator('.card').count(),12);
 for(const tool of ['extract','split','remove','rotate','watermark','numbers','compress','merge','images','jpg']){

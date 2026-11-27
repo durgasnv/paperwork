@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as pdf from 'pdf-lib';
-import {watermarkOptions,watermarkPlacement,transform} from '../dist/engine.js';
+import {watermarkOptions,watermarkPlacement,transform} from '../../dist/engine.js';
 const positions=['top-left','top-center','top-right','middle-left','center','middle-right','bottom-left','bottom-center','bottom-right'];
 test('watermark validation rejects invalid style settings and unsupported text',async()=>{
  for(const options of [{text:''},{text:'x',size:7},{text:'x',size:121},{text:'x',opacity:0},{text:'x',opacity:2},{text:'x',color:'red'},{text:'x',position:'outside'},{text:'x'.repeat(81)}])assert.throws(()=>watermarkOptions(options));

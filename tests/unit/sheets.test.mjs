@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as pdf from 'pdf-lib';
-import {sheetLayout,arrangeSheets} from '../dist/sheets.js';
+import {sheetLayout,arrangeSheets} from '../../dist/sheets.js';
 test('sheet orientation follows the grid and validates counts',()=>{
  for(const n of [1,2,4,6,9,16]){const p=sheetLayout(n);assert.equal(p.orientation,[2,6].includes(n)?'Landscape':'Portrait');assert.equal(p.rows*p.columns,n);}
  for(const n of [0,3,7,-1,2.5,'bad'])assert.throws(()=>sheetLayout(n));assert.throws(()=>sheetLayout(2,'unknown'));

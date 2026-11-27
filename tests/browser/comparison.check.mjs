@@ -1,10 +1,10 @@
-import {chromium} from '@playwright/test';
+import {launch} from './browser.mjs';
 import {PDFDocument} from 'pdf-lib';
 import {readFile} from 'node:fs/promises';
 import assert from 'node:assert/strict';
 async function fixture(count){const doc=await PDFDocument.create();doc.setSubject('Compression comparison fixture '.repeat(3000));for(let n=0;n<count;n++){const p=doc.addPage([400,550]);p.drawText(`Page ${n+1} of ${count}`,{x:30,y:300,size:26});}return Buffer.from(await doc.save({useObjectStreams:false}));}
 const two=await fixture(2),three=await fixture(3);
-const browser=await chromium.launch({executablePath:'/home/durga/.cache/ms-playwright/chromium-1248/chrome-linux64/chrome',headless:true,args:['--no-sandbox']});
+const browser=await launch();
 try{
  const page=await browser.newPage({viewport:{width:1440,height:1100}}),errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.goto('http://localhost:5173/app.html');

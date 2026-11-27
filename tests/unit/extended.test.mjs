@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';import * as pdf from 'pdf-lib';
-import {sheetLayout,arrangeSheets} from '../dist/sheets.js';import {createHistory} from '../dist/history.js';import {watermarkImage} from '../dist/image-watermark.js';
+import {sheetLayout,arrangeSheets} from '../../dist/sheets.js';import {createHistory} from '../../dist/history.js';import {watermarkImage} from '../../dist/image-watermark.js';
 test('manual orientation, zero spacing and border exports',async()=>{
  assert.equal(sheetLayout(4,'letter',{orientation:'landscape'}).width,792);assert.equal(sheetLayout(2,'a4',{orientation:'portrait'}).width,595.28);
  for(const options of [{margin:73},{gap:37},{margin:-1},{orientation:'sideways'}])assert.throws(()=>sheetLayout(2,'a4',options));

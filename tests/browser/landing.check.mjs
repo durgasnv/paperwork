@@ -1,6 +1,6 @@
-import {chromium} from '@playwright/test';
+import {launch} from './browser.mjs';
 import assert from 'node:assert/strict';
-const browser=await chromium.launch({executablePath:'/home/durga/.cache/ms-playwright/chromium-1248/chrome-linux64/chrome',headless:true,args:['--no-sandbox']});
+const browser=await launch();
 try{
  const page=await browser.newPage({viewport:{width:1440,height:1100}}),errors=[],requests=[];
  page.on('pageerror',e=>errors.push(e.message));page.on('request',r=>requests.push(r.url()));
@@ -38,5 +38,5 @@ try{
   await page.locator('#close').click();assert.equal(await page.locator('#workspace').isVisible(),false);
  }
  await page.goto('http://localhost:5173/app.html?tool=unknown');assert.equal(await page.locator('#workspace').isVisible(),false);
- assert.deepEqual(errors,[]);console.log('Landing responsive layout, image, FAQ, anchors, all links, dashboard entry/return and tool deep links passed.');
+ assert.deepEqual(errors,[]);console.log('Landing responsive layout, search, FAQ, anchors, all links, dashboard entry/return and tool deep links passed.');
 }finally{await browser.close();}
