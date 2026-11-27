@@ -127,7 +127,7 @@ export function createPagePreview({root, getLibraries, onChange, onError}) {
       for(const entry of entries)if(entry.isIntersecting){observer.unobserve(entry.target);const tile=entry.target,p=state.find(p=>p.index===Number(tile.dataset.index));
         queue=queue.then(async()=>{
           if(current!==version||!doc||!p||!tile.isConnected)return;
-          const canvas=tile.querySelector('canvas');
+          const canvas=tile.querySelector('canvas'),preview=tile.querySelector('.page-image');
           try{
             const page=await doc.getPage(p.index+1);
             if(current!==version||!tile.isConnected)return;
