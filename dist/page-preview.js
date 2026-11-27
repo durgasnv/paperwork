@@ -1,7 +1,7 @@
 import {createHistory} from './history.js';
 import {readSheetOptions} from './sheet-controls.js';
 import {sheetLayout} from './sheets.js';
-import {parsePages} from './engine.js';
+import {parsePages,numberOptions,pageLabels} from './engine.js';
 // Page state is kept separate from rendered thumbnails and exported PDF bytes.
 export function createPagePreview({root, getLibraries, onChange, onError}) {
   let sheetCells,plan;
@@ -70,10 +70,25 @@ export function createPagePreview({root, getLibraries, onChange, onError}) {
     output.append(heading,description,sequence);
   }
 
+  // Page numbers sit on the page itself, so pin their overlay to the rendered canvas, not the letterboxed tile.
+  function fitNumberOverlay(tile){
+    const el=tile.querySelector('.watermark-overlay'),canvas=tile.querySelector('canvas');
+    if(!el||el.dataset.kind!=='number'||!canvas||canvas.width<2){if(el)for(const prop of ['inset','top','left','width','height'])el.style.removeProperty(prop);return;}
+    Object.assign(el.style,{inset:'auto',top:`${canvas.offsetTop}px`,left:`${canvas.offsetLeft}px`,width:`${canvas.offsetWidth}px`,height:`${canvas.offsetHeight}px`});
+  }
   function updateWatermark(){
     const textInput=document.querySelector('#text');
     const isWatermark=mode==='preview'&&textInput!==null&&document.querySelector('#watermarkType')?.value!=='image';
     const overlays=grid.querySelectorAll('.watermark-overlay');
+    if(mode==='preview'&&document.querySelector('#numberFormat')){
+      let settings,labels=[];
+      try{settings=numberOptions({position:document.querySelector('#numberPosition').value,format:document.querySelector('#numberFormat').value,start:document.querySelector('#numberStart').value,size:document.querySelector('#numberSize').value,skipFirst:document.querySelector('#numberSkipFirst').checked});labels=pageLabels(overlays.length,settings);}catch{}
+      overlays.forEach((el,i)=>{
+        el.hidden=!labels[i];el.textContent=labels[i]||'';el.dataset.position=settings?.position||'bottom-center';
+        el.dataset.kind='number';fitNumberOverlay(el.closest('.page-tile'));el.style.fontSize=`${Math.max(8,Math.round((settings?.size||11)*0.6))}px`;el.style.color='#333';el.style.opacity='1';
+      });
+      return;
+    }
     if(!isWatermark){
       overlays.forEach(el=>{el.textContent='';el.hidden=true;});
       return;
@@ -91,6 +106,7 @@ export function createPagePreview({root, getLibraries, onChange, onError}) {
     const previewFontSize=Math.max(8,Math.round(size*0.22));
 
     overlays.forEach(el=>{
+      if(el.dataset.kind){delete el.dataset.kind;fitNumberOverlay(el.closest('.page-tile'));}
       el.hidden=!text;
       el.textContent=text;
       el.dataset.position=pos;
@@ -137,6 +153,7 @@ export function createPagePreview({root, getLibraries, onChange, onError}) {
             await page.render({canvasContext:canvas.getContext('2d'),viewport:sized,background:'white'}).promise;
             preview.classList.remove('loading-shimmer');
             tile.querySelector('.thumbnail-note').hidden=true;
+            fitNumberOverlay(tile);
           }catch(e){if(current===version&&tile.isConnected){preview.classList.remove('loading-shimmer');tile.querySelector('.thumbnail-note').textContent='Preview unavailable';}}
         });
       }

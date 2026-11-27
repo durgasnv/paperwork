@@ -23,6 +23,25 @@ export function watermarkOptions(options){
  if(!['top-left','top-center','top-right','middle-left','center','middle-right','bottom-left','bottom-center','bottom-right'].includes(position))throw new Error('Choose a valid watermark position.');
  return {text,size,opacity,color,position};
 }
+export function numberOptions(options){
+ const position=options.position??'bottom-center',format=String(options.format??'{n} / {total}').trim();
+ const start=options.start===undefined||options.start===''?1:Number(options.start),size=options.size===undefined?11:Number(options.size);
+ if(!['top-left','top-center','top-right','bottom-left','bottom-center','bottom-right'].includes(position))throw new Error('Choose a valid page number position.');
+ if(!format.includes('{n}'))throw new Error('The number format needs {n} where the page number goes.');
+ if(format.length>40)throw new Error('The number format must be 40 characters or fewer.');
+ if(!Number.isInteger(start)||start<1||start>99999)throw new Error('Start numbering at a whole number from 1 to 99999.');
+ if(!Number.isFinite(size)||size<6||size>36)throw new Error('Number size must be between 6 and 36 points.');
+ return {position,format,start,skipFirst:!!options.skipFirst,size};
+}
+// One label per page; null for a skipped cover page. {total} is the last number printed.
+export function pageLabels(count,options){
+ const numbered=count-(options.skipFirst?1:0),total=options.start+numbered-1;
+ return Array.from({length:count},(_,i)=>{
+  if(options.skipFirst&&i===0)return null;
+  const n=options.start+i-(options.skipFirst?1:0);
+  return options.format.replaceAll('{n}',n).replaceAll('{total}',total);
+ });
+}
 export function watermarkPlacement(page,font,options){
  const crop=page.getCropBox(),angle=((page.getRotation().angle%360)+360)%360;
  const vertical=angle===90||angle===270,w=vertical?crop.height:crop.width,h=vertical?crop.width:crop.height;
@@ -72,10 +91,13 @@ export async function transform(PDFLib, kind, sources, options={}){
    }
   }
   if(kind==='numbers'){
-   const font=await first.embedFont(StandardFonts.Helvetica);
+   const settings=numberOptions(options),font=await first.embedFont(StandardFonts.Helvetica);
+   const labels=pageLabels(first.getPageCount(),settings);
+   try{labels.forEach(text=>text&&font.encodeText(text));}catch{throw new Error('This font supports Latin text. Remove unsupported characters from the number format.');}
    first.getPages().forEach((page,index)=>{
-    const text=`${index+1} / ${first.getPageCount()}`,size=11,width=font.widthOfTextAtSize(text,size);
-    page.drawText(text,{x:Math.max(10,(page.getWidth()-width)/2),y:20,size,font,color:rgb(.3,.4,.3),opacity:1});
+    const text=labels[index];if(!text)return;
+    const {angle,...placement}=watermarkPlacement(page,font,{text,size:settings.size,position:settings.position});
+    page.drawText(text,{...placement,rotate:degrees(angle),font,color:rgb(.2,.2,.2),opacity:1});
    });
   }
   return first.save({useObjectStreams:true});
