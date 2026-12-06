@@ -2,3 +2,4 @@ node_modules/
 .openai/
 playwright-report/
 test-results/
+.impeccable/
