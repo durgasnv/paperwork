@@ -1,7 +1,44 @@
 import {createHistory} from './history.js';
 import {readSheetOptions} from './sheet-controls.js';
 import {sheetLayout} from './sheets.js';
-import {parsePages,numberOptions,pageLabels} from './engine.js';
+import {parsePages,numberOptions,pageLabels,watermarkOptions} from './engine.js';
+
+// Helvetica as measured by pdf-lib: heightAtSize(1) is .925, of which .718 sits above the baseline.
+const HELVETICA={ascent:.718,height:.925},STACK='Helvetica, Arial, "Liberation Sans", sans-serif';
+let measurer;
+function textWidthAt1pt(text){measurer??=document.createElement('canvas').getContext('2d');measurer.font=`1000px ${STACK}`;return measurer.measureText(text).width/1000;}
+// Same geometry as engine.watermarkPlacement, in visible-page points (origin bottom left).
+export function stampBox(text,size,position,w,h){
+ const margin=Math.min(24,w/10,h/10),fitted=Math.min(size,(w-2*margin)/Math.max(textWidthAt1pt(text),1e-6),(h-2*margin)/HELVETICA.height);
+ const width=textWidthAt1pt(text)*fitted,ascent=HELVETICA.ascent*fitted,height=HELVETICA.height*fitted,descent=height-ascent;
+ const x=position.endsWith('left')?margin:position.endsWith('right')?w-margin-width:(w-width)/2;
+ const y=position.startsWith('top')?h-margin-ascent:position.startsWith('bottom')?margin+descent:(h-height)/2+descent;
+ return {x,y,size:fitted,ascent,height};
+}
+// Pin a text stamp onto a rendered page canvas, scaled from points to CSS pixels.
+export function placeStamp(el,canvas,stamp){
+ const w=Number(canvas.dataset.w),h=Number(canvas.dataset.h);
+ if(!stamp||!w||!h||canvas.offsetWidth<2){el.hidden=true;return;}
+ const k=canvas.offsetWidth/w,box=stampBox(stamp.text,stamp.size,stamp.position,w,h);
+ el.hidden=false;el.textContent=stamp.text;
+ Object.assign(el.style,{left:`${canvas.offsetLeft+box.x*k}px`,top:`${canvas.offsetTop+(h-box.y-box.ascent)*k}px`,fontSize:`${box.size*k}px`,lineHeight:`${box.height*k}px`,height:`${box.height*k}px`,color:stamp.color,opacity:String(stamp.opacity)});
+}
+// What the current settings would stamp on each page, or null where nothing is drawn.
+export function readStamps(count){
+ const $=s=>document.querySelector(s);
+ if($('#numberFormat')){
+  try{const settings=numberOptions({position:$('#numberPosition').value,format:$('#numberFormat').value,start:$('#numberStart').value,size:$('#numberSize').value,skipFirst:$('#numberSkipFirst').checked});
+   return pageLabels(count,settings).map(text=>text&&{text,size:settings.size,position:settings.position,color:'#333333',opacity:1});}
+  catch{return Array(count).fill(null);}
+ }
+ if($('#text')&&$('#watermarkType')?.value!=='image'){
+  try{const s=watermarkOptions({text:$('#text').value,size:$('#watermarkSize').value,opacity:Number($('#watermarkOpacity').value)/100,color:$('#watermarkColor').value,position:$('#watermarkPosition').value});
+   return Array(count).fill({text:s.text,size:s.size,position:s.position,color:s.color,opacity:s.opacity});}
+  catch{return Array(count).fill(null);}
+ }
+ return Array(count).fill(null);
+}
+
 // Page state is kept separate from rendered thumbnails and exported PDF bytes.
 export function createPagePreview({root, getLibraries, onChange, onError}) {
   let sheetCells,plan;
@@ -21,7 +58,8 @@ export function createPagePreview({root, getLibraries, onChange, onError}) {
     history.reset([]);state=[];source=null;loading=false;queue=Promise.resolve();lastClickedIndex=null;
     const toolbar=document.querySelector('#stage-toolbar');
     if(toolbar)toolbar.hidden=true;
-    root.replaceChildren();root.hidden=true;onChange();
+    if(lightbox?.open)lightbox.dialog.close();
+    root.classList.remove('is-stale');root.replaceChildren();root.hidden=true;onChange();
   }
 
   const output=document.createElement('div');output.className='split-output';output.setAttribute('aria-live','polite');
@@ -70,50 +108,14 @@ export function createPagePreview({root, getLibraries, onChange, onError}) {
     output.append(heading,description,sequence);
   }
 
-  // Page numbers sit on the page itself, so pin their overlay to the rendered canvas, not the letterboxed tile.
-  function fitNumberOverlay(tile){
-    const el=tile.querySelector('.watermark-overlay'),canvas=tile.querySelector('canvas');
-    if(!el||el.dataset.kind!=='number'||!canvas||canvas.width<2){if(el)for(const prop of ['inset','top','left','width','height'])el.style.removeProperty(prop);return;}
-    Object.assign(el.style,{inset:'auto',top:`${canvas.offsetTop}px`,left:`${canvas.offsetLeft}px`,width:`${canvas.offsetWidth}px`,height:`${canvas.offsetHeight}px`});
-  }
+  // Stamps (watermark text, page numbers) are drawn with the export's own geometry, pinned to each page canvas.
   function updateWatermark(){
-    const textInput=document.querySelector('#text');
-    const isWatermark=mode==='preview'&&textInput!==null&&document.querySelector('#watermarkType')?.value!=='image';
-    const overlays=grid.querySelectorAll('.watermark-overlay');
-    if(mode==='preview'&&document.querySelector('#numberFormat')){
-      let settings,labels=[];
-      try{settings=numberOptions({position:document.querySelector('#numberPosition').value,format:document.querySelector('#numberFormat').value,start:document.querySelector('#numberStart').value,size:document.querySelector('#numberSize').value,skipFirst:document.querySelector('#numberSkipFirst').checked});labels=pageLabels(overlays.length,settings);}catch{}
-      overlays.forEach((el,i)=>{
-        el.hidden=!labels[i];el.textContent=labels[i]||'';el.dataset.position=settings?.position||'bottom-center';
-        el.dataset.kind='number';fitNumberOverlay(el.closest('.page-tile'));el.style.fontSize=`${Math.max(8,Math.round((settings?.size||11)*0.6))}px`;el.style.color='#333';el.style.opacity='1';
-      });
-      return;
+    const tiles=[...grid.querySelectorAll('.page-tile')],stamps=mode==='preview'?readStamps(doc?.numPages||0):[];
+    for(const tile of tiles){
+      const el=tile.querySelector('.watermark-overlay'),canvas=tile.querySelector('canvas');if(!el)continue;
+      placeStamp(el,canvas,stamps[Number(tile.dataset.index)]);
     }
-    if(!isWatermark){
-      overlays.forEach(el=>{el.textContent='';el.hidden=true;});
-      return;
-    }
-    const posSelect=document.querySelector('#watermarkPosition');
-    const sizeInput=document.querySelector('#watermarkSize');
-    const colorInput=document.querySelector('#watermarkColor');
-    const opacityInput=document.querySelector('#watermarkOpacity');
-
-    const text=textInput?textInput.value:'';
-    const pos=posSelect?posSelect.value:'center';
-    const size=sizeInput?Number(sizeInput.value)||48:48;
-    const color=colorInput?colorInput.value:'#191919';
-    const opacity=opacityInput?Math.max(0.05,Math.min(1,(Number(opacityInput.value)||25)/100)):0.25;
-    const previewFontSize=Math.max(8,Math.round(size*0.22));
-
-    overlays.forEach(el=>{
-      if(el.dataset.kind){delete el.dataset.kind;fitNumberOverlay(el.closest('.page-tile'));}
-      el.hidden=!text;
-      el.textContent=text;
-      el.dataset.position=pos;
-      el.style.fontSize=`${previewFontSize}px`;
-      el.style.color=color;
-      el.style.opacity=String(opacity);
-    });
+    if(lightbox?.open)lightbox.refreshStamp();
   }
 
   function updateHistoryButtons(){
@@ -147,13 +149,19 @@ export function createPagePreview({root, getLibraries, onChange, onError}) {
           try{
             const page=await doc.getPage(p.index+1);
             if(current!==version||!tile.isConnected)return;
-            const view=page.getViewport({scale:1,rotation:(page.rotate+p.rotation)%360});
-            const sized=page.getViewport({scale:Math.min(1,180/Math.max(view.width,view.height)),rotation:(page.rotate+p.rotation)%360});
-            canvas.width=Math.ceil(sized.width);canvas.height=Math.ceil(sized.height);
-            await page.render({canvasContext:canvas.getContext('2d'),viewport:sized,background:'white'}).promise;
+            // Sharp at any zoom: size the backing store for the displayed size times the screen's pixel ratio.
+            const rotation=(page.rotate+p.rotation)%360,view=page.getViewport({scale:1,rotation});
+            const ratio=Math.min(devicePixelRatio||1,2),cssLong=190*zoom(),scale=Math.min(4,cssLong*ratio/Math.max(view.width,view.height));
+            const sized=page.getViewport({scale,rotation});
+            const drawn=document.createElement('canvas');drawn.width=Math.ceil(sized.width);drawn.height=Math.ceil(sized.height);
+            await page.render({canvasContext:drawn.getContext('2d'),viewport:sized,background:'white'}).promise;
+            if(current!==version||!tile.isConnected)return;
+            canvas.width=drawn.width;canvas.height=drawn.height;canvas.getContext('2d').drawImage(drawn,0,0);drawn.width=drawn.height=0;
+            canvas.style.width=`${sized.width/ratio}px`;canvas.style.height=`${sized.height/ratio}px`;
+            canvas.dataset.w=String(view.width);canvas.dataset.h=String(view.height);
             preview.classList.remove('loading-shimmer');
             tile.querySelector('.thumbnail-note').hidden=true;
-            fitNumberOverlay(tile);
+            placeTile(tile);
           }catch(e){if(current===version&&tile.isConnected){preview.classList.remove('loading-shimmer');tile.querySelector('.thumbnail-note').textContent='Preview unavailable';}}
         });
       }
@@ -173,6 +181,12 @@ export function createPagePreview({root, getLibraries, onChange, onError}) {
 
       if(!['organize','preview','sheets'].includes(mode)){
         const badge=document.createElement('span');badge.className='selection-badge';badge.setAttribute('aria-hidden','true');preview.append(badge);
+      }
+      if(mode!=='sheets'){
+        const enlarge=document.createElement('button');enlarge.type='button';enlarge.className='page-enlarge';enlarge.setAttribute('aria-label',`View page ${p.index+1} larger`);enlarge.title='View larger';
+        enlarge.innerHTML='<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M9.5 2.5h4v4M13.5 2.5 9 7M6.5 13.5h-4v-4M2.5 13.5 7 9" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+        enlarge.onclick=e=>{e.stopPropagation();openLightbox(state.indexOf(p));};preview.append(enlarge);
+        preview.ondblclick=e=>{e.preventDefault();openLightbox(state.indexOf(p));};
       }
       tile.append(preview);
 
@@ -234,10 +248,57 @@ export function createPagePreview({root, getLibraries, onChange, onError}) {
       }else grid.append(tile);
       observer.observe(tile);
     }
+    // Empty slots on the last sheet print blank; show them as outlines, not as missing space.
+    if(mode==='sheets'&&state.length%plan.count){for(let i=state.length%plan.count;i<plan.count;i++){const slot=document.createElement('div');slot.className='sheet-slot';slot.setAttribute('aria-hidden','true');sheetCells.append(slot);}}
+    grid.classList.toggle('is-compact',mode!=='sheets'&&state.length>50);
     status.textContent=mode==='sheets'?`${Math.ceil(doc.numPages/plan.count)} ${plan.orientation.toLowerCase()} sheet(s) · ${plan.count} pages per sheet · ${plan.columns} columns × ${plan.rows} rows. Last sheet keeps unused space blank.`:mode==='preview'?`${doc.numPages} pages. Original document preview; settings apply to the downloaded PDF.`:mode==='organize'?`${state.length} of ${doc.numPages} pages kept. Drag pages or use the arrow buttons. Remove and rotate individual pages below.`:`${doc.numPages} pages. Click thumbnails to ${mode==='remove'?'mark pages for removal':'select pages'} or enter ranges in settings.`;
     if(!state.length)status.textContent='No pages kept. Reset pages to start again.';
     syncSelection();
     updateWatermark();updateHistoryButtons();
+  }
+  // Larger view of one page, with the same stamp preview, stepping through pages in their current order.
+  let lightbox;
+  function openLightbox(position){
+    if(!doc||position<0)return;
+    if(!lightbox){
+      const dialog=document.createElement('dialog');dialog.className='page-lightbox';dialog.setAttribute('aria-label','Page preview');
+      const bar=document.createElement('div');bar.className='lightbox-bar';
+      const title=document.createElement('h3');title.className='lightbox-title';
+      const prev=button('← Previous','Previous page',()=>show(lightbox.position-1)),next=button('Next →','Next page',()=>show(lightbox.position+1)),close=button('Close','Close page preview',()=>dialog.close());
+      bar.append(title,prev,next,close);
+      const stage=document.createElement('div');stage.className='lightbox-stage';
+      const canvas=document.createElement('canvas');canvas.setAttribute('role','img');
+      const stamp=document.createElement('div');stamp.className='watermark-overlay';stamp.setAttribute('aria-hidden','true');stamp.hidden=true;
+      stage.append(canvas,stamp);dialog.append(bar,stage);document.body.append(dialog);
+      dialog.addEventListener('click',e=>{if(e.target===dialog)dialog.close();});
+      document.addEventListener('keydown',e=>{if(!dialog.open)return;if(e.key==='ArrowLeft'){e.preventDefault();show(lightbox.position-1);}if(e.key==='ArrowRight'){e.preventDefault();show(lightbox.position+1);}});
+      let task=null,token=0;
+      async function show(at){
+        if(!doc||at<0||at>=state.length)return;
+        lightbox.position=at;const p=state[at],mine=++token;
+        prev.disabled=at===0;next.disabled=at===state.length-1;
+        title.textContent=mode==='organize'?`${at+1} of ${state.length} · original page ${p.index+1}`:`Page ${p.index+1} of ${doc.numPages}`;
+        canvas.setAttribute('aria-label',`Page ${p.index+1}, enlarged`);
+        try{
+          task?.cancel();const page=await doc.getPage(p.index+1);if(mine!==token)return;
+          const rotation=(page.rotate+p.rotation)%360,view=page.getViewport({scale:1,rotation}),ratio=Math.min(devicePixelRatio||1,2);
+          const fit=Math.min((Math.min(innerWidth,1200)-64)/view.width,(innerHeight-150)/view.height),viewport=page.getViewport({scale:fit*ratio,rotation});
+          const drawn=document.createElement('canvas');drawn.width=Math.ceil(viewport.width);drawn.height=Math.ceil(viewport.height);
+          task=page.render({canvasContext:drawn.getContext('2d'),viewport,background:'white'});await task.promise;if(mine!==token)return;
+          canvas.width=drawn.width;canvas.height=drawn.height;canvas.getContext('2d').drawImage(drawn,0,0);
+          canvas.style.width=`${viewport.width/ratio}px`;canvas.style.height=`${viewport.height/ratio}px`;canvas.dataset.w=String(view.width);canvas.dataset.h=String(view.height);
+          lightbox.refreshStamp();
+        }catch(error){if(mine===token&&error?.name!=='RenderingCancelledException')title.textContent='This page could not be shown.';}
+      }
+      lightbox={dialog,show,position:0,get open(){return dialog.open;},refreshStamp(){const p=state[lightbox.position];placeStamp(stamp,canvas,mode==='preview'&&p?readStamps(doc?.numPages||0)[p.index]:null);}};
+    }
+    lightbox.dialog.showModal();lightbox.dialog.querySelector('[aria-label="Close page preview"]').focus();lightbox.show(position);
+  }
+
+  function zoom(){return Number(getComputedStyle(document.querySelector('#document-stage')||document.body).getPropertyValue('--page-zoom'))||1;}
+  function placeTile(tile){
+    const el=tile.querySelector('.watermark-overlay');if(!el)return;
+    placeStamp(el,tile.querySelector('canvas'),mode==='preview'?readStamps(doc?.numPages||0)[Number(tile.dataset.index)]:null);
   }
 
   function selectAllPages(){
@@ -267,12 +328,12 @@ export function createPagePreview({root, getLibraries, onChange, onError}) {
 
   async function load(file,tool){
     reset();if(!file||!['organize','split','extract','remove','watermark','rotate','numbers','jpg','sheets'].includes(tool))return;
-    source=file;mode=['watermark','rotate','numbers','jpg'].includes(tool)?'preview':tool;loading=true;root.hidden=false;status.textContent='Reading PDF pages…';root.append(status);onChange();const current=version;
+    source=file;mode=['watermark','rotate','numbers','jpg'].includes(tool)?'preview':tool;loading=true;root.hidden=false;status.textContent='Reading PDF pages…';root.append(status);onChange();const current=version;let locked=false;
     try{
       const {pdfjs}=await getLibraries();const data=new Uint8Array(await file.arrayBuffer());if(current!==version)return;
       const task=pdfjs.getDocument({data});documentTask=task;
       // Avoid leaving password-protected PDFs waiting for an interactive password prompt.
-      task.onPassword=()=>{task.destroy().catch(()=>{});};
+      task.onPassword=()=>{locked=true;task.destroy().catch(()=>{});};
       const loaded=await task.promise;if(current!==version){loaded.destroy().catch(()=>{});return;}doc=loaded;
       state=Array.from({length:doc.numPages},(_,index)=>({index,rotation:0}));
       const heading=document.createElement('h3');heading.textContent=mode==='sheets'?'Sheet layout preview':mode==='preview'?'Original document':mode==='organize'?'Arrange your pages':'Choose pages visually';
@@ -292,12 +353,15 @@ export function createPagePreview({root, getLibraries, onChange, onError}) {
       if(batchGroup)batchGroup.hidden=!['split','extract','remove'].includes(mode);
 
       render();
-    }catch(e){if(current===version){status.textContent='Could not load this PDF. Try a valid, unlocked PDF.';onError(status.textContent);}}
+    }catch(e){if(current===version){status.textContent=locked||/password/i.test(e?.name||e?.message||'')?'This PDF is password protected. Open it in a PDF reader, remove the password, then add the unlocked copy.':'This file could not be read as a PDF. It may be damaged, or not really a PDF. Try exporting it again from the app that made it.';onError(status.textContent);}}
     finally{if(current===version){loading=false;onChange();}}
   }
 
   return {
-    load,reset,syncSelection,undo,redo,syncLayout(){if(mode==='sheets'&&doc)render();},updateWatermark,selectAllPages,clearAllPages,invertPages,
+    load,reset,syncSelection,undo,redo,syncLayout(){if(mode==='sheets'&&doc){root.classList.remove('is-stale');render();}},updateWatermark,
+    // Thumbnails re-render at the new zoom so they stay sharp; stamps follow the canvas size.
+    refresh(){if(doc&&state.length)render();},
+    markStale(on){if(doc)root.classList.toggle('is-stale',on);},selectAllPages,clearAllPages,invertPages,
     get layout(){return state.map(p=>({...p}));},
     get validSelection(){return !['split','extract','remove'].includes(mode)||!doc||!selection().error;},
     get loading(){return loading;},

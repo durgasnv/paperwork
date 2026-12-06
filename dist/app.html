@@ -52,13 +52,13 @@
       </section>
       <aside class="workspace-settings" aria-label="Tool settings">
         <span class="eyebrow">01 / FILES & SETTINGS</span><p id="toolDesc"></p>
-        <label id="dropzone" class="dropzone"><span class="upload-icon">↑</span><strong>Add your files</strong><span>Drop here or click to choose<br>Up to 50 MB each</span><input id="files" type="file" accept="application/pdf" class="visually-hidden" multiple></label>
+        <label id="dropzone" class="dropzone"><span class="upload-icon">↑</span><strong>Add your files</strong><span>Drop here or click to choose</span><span>Up to 50 MB each</span><input id="files" type="file" accept="application/pdf" class="visually-hidden" multiple></label>
         <div class="queue-label">Selected files</div><div id="filelist"></div><div id="settings"></div><p class="safe">◈ Processed locally. No uploads.</p>
       </aside>
     </div>
   </div>
   <div class="workspace-actions">
-    <div class="workspace-feedback"><p id="error" role="alert"></p><div id="progress" hidden><progress></progress><span>Working on your document…</span></div><span class="workspace-hint">Your files. Your device. Your workspace.</span></div>
+    <div class="workspace-feedback"><p id="error" role="alert"></p><p id="notice" role="status"></p><div id="progress" hidden><progress></progress><span>Working on your document…</span></div><span class="workspace-hint">Your files. Your device. Your workspace.</span></div>
     <a id="sticky-download" hidden>Download result ↓</a><button id="run" class="primary" disabled>Process PDF ↗</button>
   </div>
 </div>
@@ -72,6 +72,7 @@
     </div>
     <ul class="shortcuts-list">
       <li><span>Find a tool</span><kbd>⌘K</kbd> or <kbd>/</kbd></li>
+      <li><span>Open a tool from the list</span>its letter, e.g. <kbd>M</kbd> Merge, <kbd>C</kbd> Compress</li>
       <li><span>Process PDF / Run</span><kbd>Ctrl</kbd> + <kbd>↵</kbd></li>
       <li><span>Close workspace</span><kbd>Esc</kbd></li>
       <li><span>Keyboard shortcuts</span><kbd>?</kbd></li>

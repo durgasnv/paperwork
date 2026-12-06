@@ -19,12 +19,31 @@ export function createCompressionComparison(root) {
   previous.type=next.type='button';previous.setAttribute('aria-label','Previous comparison page');next.setAttribute('aria-label','Next comparison page');
   const zoomLabel=node('label','Zoom '),zoomSelect=node('select');zoomSelect.setAttribute('aria-label','Comparison zoom');
   for(const [value,text] of [['1','Fit width'],['1.5','150%'],['2','200%']]){const option=node('option',text);option.value=value;zoomSelect.append(option);}zoomLabel.append(zoomSelect);
-  controls.append(previous,counter,next,zoomLabel);
+  const viewLabel=node('label','View '),viewSelect=node('select');viewSelect.setAttribute('aria-label','Comparison view');
+  for(const [value,text] of [['side','Side by side'],['swipe','Swipe']]){const option=node('option',text);option.value=value;viewSelect.append(option);}viewLabel.append(viewSelect);
+  controls.append(previous,counter,next,zoomLabel,viewLabel);
   const panes=node('div',null,'comparison-panes');
   const frames=['Original',result.unchanged?'Result · original kept':'Compressed result'].map(label=>{const pane=node('section',null,'comparison-pane'),title=node('h4',label),frame=node('div',null,'comparison-frame');frame.tabIndex=0;frame.setAttribute('aria-label',`${label} preview; scroll to inspect`);pane.append(title,frame);panes.append(pane);return frame;});
   let scrolling=false;
   frames.forEach((frame,index)=>frame.addEventListener('scroll',()=>{if(scrolling)return;scrolling=true;frames[1-index].scrollTop=frame.scrollTop;frames[1-index].scrollLeft=frame.scrollLeft;scrolling=false;}));
-  root.append(header,filename,metrics,controls,status,panes);
+  // Swipe: both renders stacked, the result revealed from the right edge of a draggable divider.
+  const swipe=node('div',null,'comparison-swipe');swipe.hidden=true;
+  const swipeFrame=node('div',null,'comparison-swipe-frame');swipeFrame.tabIndex=0;swipeFrame.setAttribute('aria-label','Original and result overlaid; move the slider to compare');
+  const stack=node('div',null,'comparison-stack'),under=node('canvas'),over=node('canvas'),divider=node('span',null,'comparison-divider');
+  under.setAttribute('role','img');under.setAttribute('aria-label','Original page');over.setAttribute('role','img');over.setAttribute('aria-label','Result page');
+  stack.append(under,over,divider);swipeFrame.append(stack);
+  const slider=node('input');slider.type='range';slider.min='0';slider.max='100';slider.value='50';slider.setAttribute('aria-label','Swipe position: original on the left, result on the right');
+  const legend=node('p',null,'comparison-legend');legend.append(node('span','Original'),node('span','Result'));
+  swipe.append(swipeFrame,slider,legend);
+  function setSwipe(){const at=Number(slider.value);over.style.clipPath=`inset(0 0 0 ${at}%)`;divider.style.left=`${at}%`;}
+  slider.oninput=setSwipe;
+  function copyInto(target,source){target.width=source.width;target.height=source.height;target.style.width=source.style.width;target.style.height=source.style.height;target.getContext('2d').drawImage(source,0,0);}
+  function syncSwipe(){const [a,b]=frames.map(frame=>frame.querySelector('canvas'));if(a&&b){copyInto(under,a);copyInto(over,b);setSwipe();
+   // Keep the slider as wide as the page so the handle sits on the divider.
+   const width=`min(100%, ${parseFloat(a.style.width)+18}px)`;slider.style.width=width;legend.style.width=width;}}
+  // Re-render on switch: each view sizes the pages to its own frame width.
+  viewSelect.onchange=()=>{const swiping=viewSelect.value==='swipe';swipe.hidden=!swiping;panes.hidden=swiping;if(docs.length)draw();};
+  root.append(header,filename,metrics,controls,status,panes,swipe);
   function disabled(value){previous.disabled=value||page<=1;next.disabled=value||!docs[0]||page>=docs[0].numPages;zoomSelect.disabled=value;}
   disabled(true);
   async function draw(){
@@ -34,7 +53,7 @@ export function createCompressionComparison(root) {
     if(current!==generation)return;
     renders=pages.map((pdfPage,index)=>{
      const view=pdfPage.getViewport({scale:1});
-     const width=Math.max(200,Math.min(500,frames[index].clientWidth-20))*zoom;
+     const width=Math.max(120,Math.min(500,(frames[index].clientWidth||swipeFrame.clientWidth)-20))*zoom;
      const ratio=Math.min(window.devicePixelRatio||1,2),viewport=pdfPage.getViewport({scale:width/view.width*ratio});
      const canvas=node('canvas');canvas.width=Math.ceil(viewport.width);canvas.height=Math.ceil(viewport.height);
      canvas.style.width=`${width}px`;canvas.style.height=`${width*view.height/view.width}px`;
@@ -45,6 +64,7 @@ export function createCompressionComparison(root) {
     await Promise.all(renders.map(render=>render.promise));
     if(current!==generation)return;
     counter.textContent=`Page ${page} of ${docs[0].numPages}`;status.textContent='Both previews ready. Zoom and scroll to inspect details.';
+    if(!swipe.hidden)syncSwipe();
    }catch(error){if(current===generation)status.textContent='Preview unavailable for this page. Your download is still available.';}
    finally{if(current===generation){renders=[];disabled(false);}}
   }

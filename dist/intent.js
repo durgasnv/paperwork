@@ -104,5 +104,7 @@ export function toolHref(result,base='app.html'){
  const p=result.params||{};
  if(p.pages&&['split','extract','remove'].includes(result.id))url.set('pages',p.pages);
  if(p.angle&&result.id==='rotate')url.set('angle',p.angle);
+ if(p.size&&result.id==='compress')url.set('size',p.size);
+ if(p.perSheet&&result.id==='sheets')url.set('perSheet',p.perSheet);
  return `${base}?${url}`;
 }
