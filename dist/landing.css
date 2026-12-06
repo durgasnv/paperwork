@@ -1,7 +1,7 @@
 :root{
  --bg:#0e0f0d;--bg-2:#171815;--bg-3:#1d1f1a;--bg-4:#22241f;
  --line:#2a2c27;--line-2:#33352f;
- --ink:#ecebe6;--ink-2:#b5b4ad;--muted:#9d9c95;--faint:#6f6e68;
+ --ink:#ecebe6;--ink-2:#b5b4ad;--muted:#9d9c95;--faint:#8a8982;
  --accent:#c6e45c;--on-accent:#0e0f0d;
  --sans:'Geist',system-ui,-apple-system,'Segoe UI',sans-serif;
  --mono:'JetBrains Mono',ui-monospace,'SF Mono',Menlo,Consolas,monospace;
