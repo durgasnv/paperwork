@@ -25,6 +25,14 @@ try{
  await page.locator('.file-preview-summary',{hasText:'5 pages in total'}).waitFor();
  await page.getByRole('button',{name:'Move b.pdf earlier',exact:true}).click();
  assert.match(await page.locator('.file-card strong').first().textContent(),/b\.pdf/);
+ const row=await page.locator('#filelist .file').first().evaluate(r=>({name:r.querySelector('.file-name').getBoundingClientRect().width,grip:r.querySelector('.file-grip').getBoundingClientRect().width,height:r.getBoundingClientRect().height}));
+ assert.ok(row.name>row.grip*4&&row.height<60,JSON.stringify(row));
+ await page.locator('#files').setInputFiles([{name:'broken.pdf',mimeType:'application/pdf',buffer:Buffer.from('%PDF-1.4 not really')}]);
+ await page.locator('.file-card.is-unreadable .no-preview',{hasText:'No preview'}).waitFor();
+ await page.locator('#close').click();
+ // Long documents say how many thumbnails have been drawn so far.
+ await page.goto('http://localhost:5173/app.html?tool=organize');await page.locator('#files').setInputFiles(pdf('long.pdf',await make(60)));
+ await page.locator('.render-progress',{hasText:/of 60 page previews drawn/}).waitFor();
  await page.locator('#close').click();
  await page.goto('http://localhost:5173/app.html?tool=organize');
  await page.locator('#files').setInputFiles(pdf('keep.pdf',three));
@@ -61,6 +69,11 @@ try{
  assert.ok(Math.abs(preview.left-exported.left)<0.03&&Math.abs(preview.right-exported.right)<0.03,JSON.stringify({preview,exported}));
  // The finished PDF preview opens by itself.
  await page.locator('.output-status').filter({hasText:'preview ready'}).waitFor();
+ assert.equal(await page.locator('.output-strip button').count(),3);
+ await page.locator('.output-strip canvas').first().waitFor();
+ await page.getByRole('button',{name:'Go to page 3',exact:true}).click();
+ await page.locator('.output-controls span',{hasText:'Page 3 of 3'}).waitFor();
+ assert.equal(await page.getByRole('button',{name:'Go to page 3',exact:true}).getAttribute('aria-current'),'page');
 
  // Enlarge a page, step with the arrow keys, close with Escape.
  await page.getByRole('button',{name:'View page 1 larger',exact:true}).click();
