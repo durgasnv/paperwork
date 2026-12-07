@@ -74,7 +74,7 @@ export function createFilePreview({root,getLibraries,onMove}){
     pages+=info.pages;
    },error=>{
     if(mine!==generation)return;
-    frame.classList.remove('loading-shimmer');card.classList.add('is-unreadable');meta.textContent=error.message;
+    frame.classList.remove('loading-shimmer');frame.replaceChildren(make('span','no-preview','No preview'));card.classList.add('is-unreadable');meta.textContent=error.message;
    }).finally(()=>{
     if(mine!==generation)return;
     if(++known===cards.length&&tool!=='compress')summary.textContent=tool==='merge'?`${files.length} files · ${pages} pages in total → 1 PDF`:`${files.length} image${files.length===1?'':'s'} → ${files.length} page${files.length===1?'':'s'}${pageSize==='a4'?', each fitted to A4':', each sized to the image'}`;

@@ -136,8 +136,11 @@ export function createPagePreview({root, getLibraries, onChange, onError}) {
 
   function button(text,label,action){const b=document.createElement('button');b.type='button';b.textContent=text;b.setAttribute('aria-label',label);b.onclick=action;return b;}
 
+  // Long documents draw thumbnails as they scroll into view; say how far that has got.
+  let drawn=0;const progress=document.createElement('span');progress.className='render-progress';progress.setAttribute('aria-hidden','true');
+  function showProgress(){const total=state.length;progress.textContent=mode!=='sheets'&&total>24&&drawn<total?`${drawn} of ${total} page previews drawn. More appear as you scroll.`:'';if(progress.textContent&&!progress.isConnected)status.append(progress);}
   function render(){
-    observer?.disconnect();grid.replaceChildren();
+    observer?.disconnect();grid.replaceChildren();drawn=0;
     const current=version;
     root.dataset.mode=mode;
     if(mode==='sheets')plan=sheetLayout(readSheetOptions().perSheet,readSheetOptions().paper,readSheetOptions());
@@ -162,6 +165,7 @@ export function createPagePreview({root, getLibraries, onChange, onError}) {
             preview.classList.remove('loading-shimmer');
             tile.querySelector('.thumbnail-note').hidden=true;
             placeTile(tile);
+            drawn++;showProgress();
           }catch(e){if(current===version&&tile.isConnected){preview.classList.remove('loading-shimmer');tile.querySelector('.thumbnail-note').textContent='Preview unavailable';}}
         });
       }
@@ -253,6 +257,7 @@ export function createPagePreview({root, getLibraries, onChange, onError}) {
     grid.classList.toggle('is-compact',mode!=='sheets'&&state.length>50);
     status.textContent=mode==='sheets'?`${Math.ceil(doc.numPages/plan.count)} ${plan.orientation.toLowerCase()} sheet(s) · ${plan.count} pages per sheet · ${plan.columns} columns × ${plan.rows} rows. Last sheet keeps unused space blank.`:mode==='preview'?`${doc.numPages} pages. Original document preview; settings apply to the downloaded PDF.`:mode==='organize'?`${state.length} of ${doc.numPages} pages kept. Drag pages or use the arrow buttons. Remove and rotate individual pages below.`:`${doc.numPages} pages. Click thumbnails to ${mode==='remove'?'mark pages for removal':'select pages'} or enter ranges in settings.`;
     if(!state.length)status.textContent='No pages kept. Reset pages to start again.';
+    showProgress();
     syncSelection();
     updateWatermark();updateHistoryButtons();
   }
