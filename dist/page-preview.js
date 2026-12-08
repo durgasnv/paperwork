@@ -2,6 +2,7 @@ import {createHistory} from './history.js';
 import {readSheetOptions} from './sheet-controls.js';
 import {sheetLayout} from './sheets.js';
 import {parsePages,numberOptions,pageLabels,watermarkOptions} from './engine.js';
+import {MM,reverseOrder,interleaveHalves} from './pdf-edit.js';
 
 // Helvetica as measured by pdf-lib: heightAtSize(1) is .925, of which .718 sits above the baseline.
 const HELVETICA={ascent:.718,height:.925},STACK='Helvetica, Arial, "Liberation Sans", sans-serif';
@@ -39,11 +40,24 @@ export function readStamps(count){
  return Array(count).fill(null);
 }
 
+// Crop margins in visible-page points from the settings, or null when this page is not cropped.
+export function readCrop(pageIndex,pageCount){
+ const $=s=>document.querySelector(s);if(!$('#cropTop'))return null;
+ const range=$('#cropPages').value.trim();
+ if(range){try{if(!parsePages(range,pageCount).includes(pageIndex))return null;}catch{return null;}}
+ const m={};for(const side of ['top','right','bottom','left']){const v=Number($('#crop'+side[0].toUpperCase()+side.slice(1)).value||0);m[side]=Number.isFinite(v)&&v>0?v*MM:0;}
+ return m;
+}
+const signDate=()=>new Date().toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'});
+export {signDate};
+
 // Page state is kept separate from rendered thumbnails and exported PDF bytes.
 export function createPagePreview({root, getLibraries, onChange, onError}) {
   let sheetCells,plan;
   const history=createHistory();
   let version=0, documentTask, doc, observer, state=[], mode, source, loading=false, dragIndex, lastClickedIndex=null;
+  // Sign mode: one signature image, placed at most once per page (fractions of the visible page, top left).
+  let signature=null,placements=new Map(),blankId=0;
   let queue=Promise.resolve();
   const grid=document.createElement('div');
   const status=document.createElement('p');
@@ -55,7 +69,7 @@ export function createPagePreview({root, getLibraries, onChange, onError}) {
     observer?.disconnect();
     documentTask?.destroy().catch(()=>{});
     documentTask=doc=null;
-    history.reset([]);state=[];source=null;loading=false;queue=Promise.resolve();lastClickedIndex=null;
+    history.reset([]);state=[];source=null;loading=false;queue=Promise.resolve();lastClickedIndex=null;placements=new Map();
     const toolbar=document.querySelector('#stage-toolbar');
     if(toolbar)toolbar.hidden=true;
     if(lightbox?.open)lightbox.dialog.close();
@@ -74,7 +88,7 @@ export function createPagePreview({root, getLibraries, onChange, onError}) {
   function selected(){return new Set(selection().indices);}
 
   function syncSelection(){
-    if(mode==='organize'||mode==='preview'||mode==='sheets'||!doc)return;
+    if(['organize','preview','sheets','sign','crop'].includes(mode)||!doc)return;
     const {indices,error}=selection(),set=new Set(indices);
     grid.querySelectorAll('.page-select').forEach(button=>{
       const checked=set.has(Number(button.dataset.index));
@@ -114,6 +128,7 @@ export function createPagePreview({root, getLibraries, onChange, onError}) {
     for(const tile of tiles){
       const el=tile.querySelector('.watermark-overlay'),canvas=tile.querySelector('canvas');if(!el)continue;
       placeStamp(el,canvas,stamps[Number(tile.dataset.index)]);
+      placeOverlays(tile);
     }
     if(lightbox?.open)lightbox.refreshStamp();
   }
@@ -150,6 +165,15 @@ export function createPagePreview({root, getLibraries, onChange, onError}) {
           if(current!==version||!doc||!p||!tile.isConnected)return;
           const canvas=tile.querySelector('canvas'),preview=tile.querySelector('.page-image');
           try{
+            if(p.blank){
+              const at=state.indexOf(p),before=state.slice(0,at).reverse().find(q=>!q.blank)||state.find(q=>!q.blank)||{index:0,rotation:0};
+              const ref=await doc.getPage(before.index+1),v=ref.getViewport({scale:1,rotation:(ref.rotate+before.rotation)%360});
+              const turned=p.rotation%180!==0,w=turned?v.height:v.width,h=turned?v.width:v.height,cssLong=190*zoom();
+              canvas.width=Math.round(w/Math.max(w,h)*cssLong);canvas.height=Math.round(h/Math.max(w,h)*cssLong);
+              const c=canvas.getContext('2d');c.fillStyle='#fff';c.fillRect(0,0,canvas.width,canvas.height);
+              canvas.style.width=`${canvas.width}px`;canvas.style.height=`${canvas.height}px`;canvas.dataset.w=String(w);canvas.dataset.h=String(h);
+              preview.classList.remove('loading-shimmer');tile.querySelector('.thumbnail-note').hidden=true;drawn++;showProgress();return;
+            }
             const page=await doc.getPage(p.index+1);
             if(current!==version||!tile.isConnected)return;
             // Sharp at any zoom: size the backing store for the displayed size times the screen's pixel ratio.
@@ -174,7 +198,7 @@ export function createPagePreview({root, getLibraries, onChange, onError}) {
     for(const [position,p] of state.entries()){
       const tile=document.createElement('article');tile.className='page-tile';tile.dataset.index=p.index;
       const preview=document.createElement('div');preview.className='page-image loading-shimmer';
-      const canvas=document.createElement('canvas');canvas.setAttribute('role','img');canvas.setAttribute('aria-label',`Preview of original page ${p.index+1}`);canvas.width=1;canvas.height=1;
+      const canvas=document.createElement('canvas');canvas.setAttribute('role','img');canvas.setAttribute('aria-label',p.blank?'Inserted blank page':`Preview of original page ${p.index+1}`);canvas.width=1;canvas.height=1;
       const note=document.createElement('span');note.className='thumbnail-note';note.textContent='Loading preview…';
       preview.append(canvas,note);
 
@@ -183,23 +207,27 @@ export function createPagePreview({root, getLibraries, onChange, onError}) {
       watermarkOverlay.setAttribute('aria-hidden','true');
       preview.append(watermarkOverlay);
 
-      if(!['organize','preview','sheets'].includes(mode)){
+      if(!['organize','preview','sheets','sign','crop'].includes(mode)){
         const badge=document.createElement('span');badge.className='selection-badge';badge.setAttribute('aria-hidden','true');preview.append(badge);
       }
       if(mode!=='sheets'){
-        const enlarge=document.createElement('button');enlarge.type='button';enlarge.className='page-enlarge';enlarge.setAttribute('aria-label',`View page ${p.index+1} larger`);enlarge.title='View larger';
+        const enlarge=document.createElement('button');enlarge.type='button';enlarge.className='page-enlarge';enlarge.setAttribute('aria-label',`View page ${p.index+1} larger`);enlarge.addEventListener('pointerdown',e=>e.stopPropagation());enlarge.title='View larger';
         enlarge.innerHTML='<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M9.5 2.5h4v4M13.5 2.5 9 7M6.5 13.5h-4v-4M2.5 13.5 7 9" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
         enlarge.onclick=e=>{e.stopPropagation();openLightbox(state.indexOf(p));};preview.append(enlarge);
-        preview.ondblclick=e=>{e.preventDefault();openLightbox(state.indexOf(p));};
+        if(p.blank)enlarge.hidden=true;
+        // In sign and crop modes a click or drag edits the page, so only the button opens the large view.
+        if(!['sign','crop'].includes(mode))preview.ondblclick=e=>{e.preventDefault();openLightbox(state.indexOf(p));};
       }
       tile.append(preview);
 
       if(mode==='organize'){
-        const label=document.createElement('strong');label.textContent=`${position+1}. Page ${p.index+1}`;tile.append(label);
+        const name=p.blank?'blank page':`page ${p.index+1}`;
+        const label=document.createElement('strong');label.textContent=`${position+1}. ${p.blank?'Blank page':`Page ${p.index+1}`}`;tile.append(label);
+        if(p.blank)tile.classList.add('is-blank');
         const actions=document.createElement('div');actions.className='page-actions';
-        const left=button('←',`Move page ${p.index+1} earlier`,()=>move(p.index,-1));left.disabled=position===0;
-        const right=button('→',`Move page ${p.index+1} later`,()=>move(p.index,1));right.disabled=position===state.length-1;
-        actions.append(left,right,button('↻',`Rotate page ${p.index+1}`,()=>{p.rotation=(p.rotation+90)%360;render();change();}),button('×',`Remove page ${p.index+1}`,()=>{state=state.filter(q=>q!==p);render();change();}));tile.append(actions);
+        const left=button('←',`Move ${name} earlier`,()=>move(p.index,-1));left.disabled=position===0;
+        const right=button('→',`Move ${name} later`,()=>move(p.index,1));right.disabled=position===state.length-1;
+        actions.append(left,right,button('↻',`Rotate ${name}`,()=>{p.rotation=(p.rotation+90)%360;render();change();}),button('×',`Remove ${name}`,()=>{state=state.filter(q=>q!==p);render();change();}));tile.append(actions);
         tile.draggable=true;
         tile.ondragstart=e=>{dragIndex=p.index;e.dataTransfer.setData('text/plain',String(p.index));e.dataTransfer.effectAllowed='move';tile.classList.add('dragging');};
         tile.ondragend=()=>{dragIndex=undefined;tile.classList.remove('dragging');tile.classList.remove('drop-left','drop-right');};
@@ -221,8 +249,10 @@ export function createPagePreview({root, getLibraries, onChange, onError}) {
           if(from<0)return;
           const [entry]=state.splice(from,1);state.splice(to,0,entry);dragIndex=undefined;render();change();
         };
-      }else if(mode==='preview'||mode==='sheets'){
+      }else if(mode==='preview'||mode==='sheets'||mode==='sign'||mode==='crop'){
         const label=document.createElement('strong');label.textContent=`Page ${p.index+1}`;tile.append(label);
+        if(mode==='sign'){preview.style.cursor='crosshair';preview.onclick=e=>placeSignature(tile,e);}
+        if(mode==='crop'){preview.style.cursor='crosshair';tile.onpointerdown=e=>cropDrag(tile,e);}
       }else{
         const select=button(`Page ${p.index+1}`,`${mode==='remove'?'Remove':'Select'} page ${p.index+1}`,event=>{
           const set=selected();
@@ -255,7 +285,8 @@ export function createPagePreview({root, getLibraries, onChange, onError}) {
     // Empty slots on the last sheet print blank; show them as outlines, not as missing space.
     if(mode==='sheets'&&state.length%plan.count){for(let i=state.length%plan.count;i<plan.count;i++){const slot=document.createElement('div');slot.className='sheet-slot';slot.setAttribute('aria-hidden','true');sheetCells.append(slot);}}
     grid.classList.toggle('is-compact',mode!=='sheets'&&state.length>50);
-    status.textContent=mode==='sheets'?`${Math.ceil(doc.numPages/plan.count)} ${plan.orientation.toLowerCase()} sheet(s) · ${plan.count} pages per sheet · ${plan.columns} columns × ${plan.rows} rows. Last sheet keeps unused space blank.`:mode==='preview'?`${doc.numPages} pages. Original document preview; settings apply to the downloaded PDF.`:mode==='organize'?`${state.length} of ${doc.numPages} pages kept. Drag pages or use the arrow buttons. Remove and rotate individual pages below.`:`${doc.numPages} pages. Click thumbnails to ${mode==='remove'?'mark pages for removal':'select pages'} or enter ranges in settings.`;
+    const blanks=state.filter(p=>p.blank).length;
+    status.textContent=mode==='sign'?signStatus():mode==='crop'?`${doc.numPages} page${doc.numPages===1?'':'s'}. Drag a box on a page to keep that area, or type the margins. The dimmed part is hidden.`:mode==='sheets'?`${Math.ceil(doc.numPages/plan.count)} ${plan.orientation.toLowerCase()} sheet(s) · ${plan.count} pages per sheet · ${plan.columns} columns × ${plan.rows} rows. Last sheet keeps unused space blank.`:mode==='preview'?`${doc.numPages} page${doc.numPages===1?'':'s'}. Original document preview; settings apply to the downloaded PDF.`:mode==='organize'?`${state.length-blanks} of ${doc.numPages} pages kept${blanks?` · ${blanks} blank page${blanks===1?'':'s'} added`:''}. Drag pages or use the arrow buttons. Remove and rotate individual pages below.`:`${doc.numPages} page${doc.numPages===1?'':'s'}. Click thumbnails to ${mode==='remove'?'mark pages for removal':'select pages'} or enter ranges in settings.`;
     if(!state.length)status.textContent='No pages kept. Reset pages to start again.';
     showProgress();
     syncSelection();
@@ -282,7 +313,8 @@ export function createPagePreview({root, getLibraries, onChange, onError}) {
         if(!doc||at<0||at>=state.length)return;
         lightbox.position=at;const p=state[at],mine=++token;
         prev.disabled=at===0;next.disabled=at===state.length-1;
-        title.textContent=mode==='organize'?`${at+1} of ${state.length} · original page ${p.index+1}`:`Page ${p.index+1} of ${doc.numPages}`;
+        title.textContent=mode==='organize'?`${at+1} of ${state.length} · ${p.blank?'blank page':`original page ${p.index+1}`}`:`Page ${p.index+1} of ${doc.numPages}`;
+        if(p.blank){canvas.width=canvas.height=1;canvas.style.width=canvas.style.height='0';stamp.hidden=true;return;}
         canvas.setAttribute('aria-label',`Page ${p.index+1}, enlarged`);
         try{
           task?.cancel();const page=await doc.getPage(p.index+1);if(mine!==token)return;
@@ -300,10 +332,79 @@ export function createPagePreview({root, getLibraries, onChange, onError}) {
     lightbox.dialog.showModal();lightbox.dialog.querySelector('[aria-label="Close page preview"]').focus();lightbox.show(position);
   }
 
+  // ---- Sign and crop overlays ----
+  const signWidth=()=>{const v=Number(document.querySelector('#signWidth')?.value);return Number.isFinite(v)&&v>=5&&v<=80?v/100:.3;};
+  const clamp=(v,lo,hi)=>Math.min(hi,Math.max(lo,v));
+  function signBox(canvas,place){
+    const w=Number(canvas.dataset.w),h=Number(canvas.dataset.h),width=signWidth(),height=width*w/signature.aspect/h;
+    return {x:clamp(place.x,0,Math.max(0,1-width)),y:clamp(place.y,0,Math.max(0,1-height)),width,height};
+  }
+  function placeOverlays(tile){
+    const canvas=tile.querySelector('canvas'),index=Number(tile.dataset.index);if(!canvas)return;
+    const ready=Number(canvas.dataset.w)&&canvas.offsetWidth>1;
+    if(mode==='sign'){
+      let mark=tile.querySelector('.sign-mark');const place=placements.get(index);
+      if(!signature||!place||!ready){mark?.remove();return;}
+      if(!mark){
+        mark=document.createElement('div');mark.className='sign-mark';
+        const img=document.createElement('img');img.alt='';img.draggable=false;
+        const date=document.createElement('span');date.className='sign-date';
+        const remove=button('×',`Remove signature from page ${index+1}`,e=>{e?.stopPropagation?.();placements.delete(index);placeOverlays(tile);onChange();});remove.className='sign-remove';
+        img.onclick=e=>e.stopPropagation();mark.append(img,date,remove);tile.querySelector('.page-image').append(mark);
+        // Drag the placed signature; the pointer offset is kept so it doesn't jump.
+        img.onpointerdown=e=>{
+          e.preventDefault();e.stopPropagation();img.setPointerCapture(e.pointerId);
+          const start=placements.get(index),box=canvas.getBoundingClientRect(),dx=e.clientX-box.left-start.x*box.width,dy=e.clientY-box.top-start.y*box.height;
+          img.onpointermove=m=>{const b=signBox(canvas,{x:(m.clientX-box.left-dx)/box.width,y:(m.clientY-box.top-dy)/box.height});placements.set(index,{x:b.x,y:b.y});placeOverlays(tile);};
+          img.onpointerup=img.onpointercancel=()=>{img.onpointermove=null;placements.set(index,signBox(canvas,placements.get(index)));onChange();};
+        };
+      }
+      const b=signBox(canvas,place),k=canvas.offsetWidth/Number(canvas.dataset.w);
+      mark.querySelector('img').src=signature.url;
+      Object.assign(mark.style,{left:`${canvas.offsetLeft+b.x*canvas.offsetWidth}px`,top:`${canvas.offsetTop+b.y*canvas.offsetHeight}px`,width:`${b.width*canvas.offsetWidth}px`});
+      const dated=document.querySelector('#signDate')?.checked,date=mark.querySelector('.sign-date');date.hidden=!dated;
+      if(dated){const size=Math.max(7,Math.min(14,b.height*Number(canvas.dataset.h)*.22));date.textContent=signDate();date.style.fontSize=`${size*k}px`;date.style.marginTop=`${size*.25*k}px`;}
+    }
+    if(mode==='crop'){
+      let box=tile.querySelector('.crop-box');const m=ready&&readCrop(index,doc?.numPages||0);
+      if(!m){box?.remove();return;}
+      if(!box){box=document.createElement('div');box.className='crop-box';box.setAttribute('aria-hidden','true');tile.querySelector('.page-image').append(box);}
+      const k=canvas.offsetWidth/Number(canvas.dataset.w);
+      Object.assign(box.style,{left:`${canvas.offsetLeft+m.left*k}px`,top:`${canvas.offsetTop+m.top*k}px`,width:`${Math.max(0,canvas.offsetWidth-(m.left+m.right)*k)}px`,height:`${Math.max(0,canvas.offsetHeight-(m.top+m.bottom)*k)}px`});
+    }
+  }
+  // Crop: drag a rectangle on a page to set the four margins (shown in millimetres).
+  function cropDrag(tile,e){
+    const canvas=tile.querySelector('canvas'),w=Number(canvas.dataset.w),h=Number(canvas.dataset.h);if(!w||e.button!==0)return;
+    const box=canvas.getBoundingClientRect(),fx=x=>clamp((x-box.left)/box.width,0,1),fy=y=>clamp((y-box.top)/box.height,0,1);
+    const x0=fx(e.clientX),y0=fy(e.clientY);if(e.clientX<box.left||e.clientX>box.right||e.clientY<box.top||e.clientY>box.bottom)return;
+    e.preventDefault();tile.setPointerCapture(e.pointerId);
+    const set=(x1,y1,commit)=>{
+      const left=Math.min(x0,x1),right=Math.max(x0,x1),top=Math.min(y0,y1),bottom=Math.max(y0,y1);
+      if(right-left<.04||bottom-top<.04)return;
+      const mm=v=>String(Math.round(v/MM*10)/10),$=s=>document.querySelector(s);
+      $('#cropTop').value=mm(top*h);$('#cropBottom').value=mm((1-bottom)*h);$('#cropLeft').value=mm(left*w);$('#cropRight').value=mm((1-right)*w);
+      if(commit)$('#cropTop').dispatchEvent(new Event('change',{bubbles:true}));else updateWatermark();
+    };
+    tile.onpointermove=m=>set(fx(m.clientX),fy(m.clientY),false);
+    tile.onpointerup=u=>{tile.onpointermove=tile.onpointerup=null;set(fx(u.clientX),fy(u.clientY),true);};
+  }
+  function signStatus(){return signature?`${doc.numPages} page${doc.numPages===1?'':'s'}. Click a page to place your signature, drag it to move it, or × to remove it.`:`${doc.numPages} page${doc.numPages===1?'':'s'}. Make your signature in the settings, then click a page to place it.`;}
+  function placeSignature(tile,e){
+    if(!signature){onError('Draw, type or upload a signature first, then click the page where it goes.');return;}
+    const canvas=tile.querySelector('canvas'),box=canvas.getBoundingClientRect();if(!Number(canvas.dataset.w))return;
+    if(e.clientX<box.left||e.clientX>box.right||e.clientY<box.top||e.clientY>box.bottom)return;
+    const width=signWidth(),height=width*Number(canvas.dataset.w)/signature.aspect/Number(canvas.dataset.h);
+    const index=Number(tile.dataset.index);
+    placements.set(index,signBox(canvas,{x:(e.clientX-box.left)/box.width-width/2,y:(e.clientY-box.top)/box.height-height/2}));
+    placeOverlays(tile);onChange();
+  }
+
   function zoom(){return Number(getComputedStyle(document.querySelector('#document-stage')||document.body).getPropertyValue('--page-zoom'))||1;}
   function placeTile(tile){
     const el=tile.querySelector('.watermark-overlay');if(!el)return;
     placeStamp(el,tile.querySelector('canvas'),mode==='preview'?readStamps(doc?.numPages||0)[Number(tile.dataset.index)]:null);
+    placeOverlays(tile);
   }
 
   function selectAllPages(){
@@ -332,8 +433,8 @@ export function createPagePreview({root, getLibraries, onChange, onError}) {
   }
 
   async function load(file,tool){
-    reset();if(!file||!['organize','split','extract','remove','watermark','rotate','numbers','jpg','sheets'].includes(tool))return;
-    source=file;mode=['watermark','rotate','numbers','jpg'].includes(tool)?'preview':tool;loading=true;root.hidden=false;status.textContent='Reading PDF pages…';root.append(status);onChange();const current=version;let locked=false;
+    reset();if(!file||!['organize','split','extract','remove','watermark','rotate','numbers','jpg','sheets','sign','crop','forms','metadata'].includes(tool))return;
+    source=file;mode=['watermark','rotate','numbers','jpg','forms','metadata'].includes(tool)?'preview':tool;loading=true;root.hidden=false;status.textContent='Reading PDF pages…';root.append(status);onChange();const current=version;let locked=false;
     try{
       const {pdfjs}=await getLibraries();const data=new Uint8Array(await file.arrayBuffer());if(current!==version)return;
       const task=pdfjs.getDocument({data});documentTask=task;
@@ -341,7 +442,7 @@ export function createPagePreview({root, getLibraries, onChange, onError}) {
       task.onPassword=()=>{locked=true;task.destroy().catch(()=>{});};
       const loaded=await task.promise;if(current!==version){loaded.destroy().catch(()=>{});return;}doc=loaded;
       state=Array.from({length:doc.numPages},(_,index)=>({index,rotation:0}));
-      const heading=document.createElement('h3');heading.textContent=mode==='sheets'?'Sheet layout preview':mode==='preview'?'Original document':mode==='organize'?'Arrange your pages':'Choose pages visually';
+      const heading=document.createElement('h3');heading.textContent=mode==='sign'?'Place your signature':mode==='crop'?'Crop pages':mode==='sheets'?'Sheet layout preview':mode==='preview'?'Original document':mode==='organize'?'Arrange your pages':'Choose pages visually';
       root.replaceChildren(heading,status);
       history.reset(state);
       if(mode==='organize'){
@@ -349,7 +450,16 @@ export function createPagePreview({root, getLibraries, onChange, onError}) {
         const undoButton=button('↶ Undo','Undo organizer edit',undo),redoButton=button('↷ Redo','Redo organizer edit',redo);
         undoButton.id='undo-organizer';redoButton.id='redo-organizer';actions.append(undoButton,redoButton);root.append(actions);
       }
-      if(mode==='organize')root.append(button('Reset pages','Restore original page order and rotation',()=>{state=Array.from({length:doc.numPages},(_,index)=>({index,rotation:0}));render();change();}));
+      if(mode==='organize'){
+        // Scan helpers: whole-document reorders and blank inserts, all undoable.
+        const tools=document.createElement('div');tools.className='history-controls organize-tools';
+        tools.append(
+          button('Reverse order','Reverse the page order',()=>{state=reverseOrder(state);render();change();}),
+          button('Interleave scanned sides','Interleave: first half are fronts, second half are backs scanned last to first',()=>{state=interleaveHalves(state,{backsReversed:true});render();change();}),
+          button('Add blank page','Add a blank page at the end; drag it into place',()=>{state=[...state,{index:-(++blankId),rotation:0,blank:true}];render();change();grid.lastElementChild?.scrollIntoView({block:'nearest'});}),
+          button('Reset pages','Restore original page order and rotation',()=>{state=Array.from({length:doc.numPages},(_,index)=>({index,rotation:0}));render();change();}));
+        root.append(tools);
+      }
       if(mode==='split')root.append(output);root.append(grid);
 
       const toolbar=document.querySelector('#stage-toolbar');
@@ -368,6 +478,10 @@ export function createPagePreview({root, getLibraries, onChange, onError}) {
     refresh(){if(doc&&state.length)render();},
     markStale(on){if(doc)root.classList.toggle('is-stale',on);},selectAllPages,clearAllPages,invertPages,
     get layout(){return state.map(p=>({...p}));},
+    // A new signature only changes the overlays; rebuilding tiles would blank the pages mid-click.
+    // Placements are kept while the signature is redrawn or retyped.
+    setSignature(next){signature=next;if(mode==='sign'&&doc){updateWatermark();status.textContent=signStatus();}},
+    get placements(){return signature?[...placements].map(([page,p])=>({page,x:p.x,y:p.y,width:signWidth()})):[];},
     get validSelection(){return !['split','extract','remove'].includes(mode)||!doc||!selection().error;},
     get loading(){return loading;},
     get ready(){return !!doc&&state.length>0;},

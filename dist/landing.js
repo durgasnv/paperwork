@@ -17,7 +17,7 @@ const demos=[
  {label:'delete pages 3 and 5',q:'delete pages 3 and 5'}
 ];
 const idle=['merge','compress','organize'].map(id=>({...TOOL_INDEX.find(t=>t.id===id),params:{},hint:''}));
-const palette=createPalette({input,list:$('#ask-results'),limit:4,idle,extra:[{label:'Browse the full toolbox',meta:'12 tools',href:'#tools'}]});
+const palette=createPalette({input,list:$('#ask-results'),limit:4,idle,extra:[{label:'Browse the full toolbox',meta:`${TOOL_INDEX.length} tools`,href:'#tools'}]});
 
 // Idle demo: type example requests into a ghost layer until the visitor takes over.
 let demo={i:0,n:0,on:!reduced},timer;

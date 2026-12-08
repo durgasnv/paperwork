@@ -67,6 +67,11 @@ export async function transform(PDFLib, kind, sources, options={}){
   if(!Array.isArray(pages)||!pages.length)throw new Error('Keep at least one page in the document.');
   const seen=new Set();
   for(const entry of pages){
+   // Inserted blank page, sized like the page before it (or the first page).
+   if(entry.blank){
+    const previous=output.getPageCount()?output.getPage(output.getPageCount()-1):first.getPage(0),{width,height}=previous.getSize(),turned=previous.getRotation().angle%180!==0;
+    const blank=output.addPage(turned?[height,width]:[width,height]);if(entry.rotation)blank.setRotation(degrees(((entry.rotation%360)+360)%360));continue;
+   }
    if(!Number.isInteger(entry.index)||entry.index<0||entry.index>=first.getPageCount()||seen.has(entry.index))throw new Error('Invalid or duplicate page in organizer.');
    if(!Number.isInteger(entry.rotation)||entry.rotation%90!==0)throw new Error('Page rotations must be multiples of 90 degrees.');
    seen.add(entry.index);

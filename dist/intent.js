@@ -11,7 +11,7 @@ export const TOOL_INDEX = [
  {id:'remove',name:'Remove pages',group:'organize',key:'D',desc:'Delete the pages you don’t want.',
   words:['remove','delete','drop','get rid','discard','erase','blank page','blank pages','strip','unwanted','without page']},
  {id:'organize',name:'Organize PDF',group:'organize',key:'O',desc:'Drag pages into order, delete the rest.',
-  words:['organize','organise','reorder','rearrange','order','sort','move','shuffle','arrange','tidy','swap','sequence','put in order']},
+  words:['organize','organise','reorder','rearrange','order','sort','move','shuffle','arrange','tidy','swap','sequence','put in order','reverse','backwards','interleave','duplex','double sided','two sided','odd and even','insert blank','add blank']},
  {id:'compress',name:'Compress PDF',group:'compress',key:'C',desc:'Shrink a PDF, then compare quality.',
   words:['compress','smaller','shrink','reduce','size','small','lighter','optimize','optimise','squash','too big','too large','large','heavy','email','mb','kb','batch','folder']},
  {id:'images',name:'Image to PDF',group:'images',key:'I',desc:'JPGs and PNGs, bound together.',
@@ -25,7 +25,15 @@ export const TOOL_INDEX = [
  {id:'rotate',name:'Rotate PDF',group:'watermark',key:'R',desc:'Get pages the right way up.',
   words:['rotate','turn','flip','upside','sideways','landscape','portrait','orientation','right way','90','180','270','degrees','clockwise','tilted']},
  {id:'sheets',name:'Pages per sheet',group:'organize',key:'P',desc:'Fit several pages onto each sheet.',
-  words:['per sheet','per page','n-up','2-up','4-up','handout','multiple pages','several pages','pages on one','print','booklet','side by side','fit']}
+  words:['per sheet','per page','n-up','2-up','4-up','handout','multiple pages','several pages','pages on one','print','booklet','side by side','fit']},
+ {id:'sign',name:'Sign PDF',group:'edit',key:'G',desc:'Draw or type a signature and place it.',
+  words:['sign','signature','signed','esign','e-sign','autograph','initial','initials','countersign','sign here','contract','agreement']},
+ {id:'forms',name:'Fill PDF form',group:'edit',key:'F',desc:'Fill in fields, then lock the answers.',
+  words:['form','forms','fill','fill in','fill out','fillable','field','fields','application form','tick','checkbox','check box','complete']},
+ {id:'crop',name:'Crop PDF',group:'edit',key:'X',desc:'Trim the margins off pages.',
+  words:['crop','trim','margin','margins','cut off','edges','white space','whitespace','too much space','edge']},
+ {id:'metadata',name:'PDF properties',group:'edit',key:'A',desc:'Edit title and author, or strip them.',
+  words:['metadata','properties','title','author','info','document info','privacy','private','strip','hidden data','producer','keywords','anonymous','anonymise','anonymize']}
 ];
 
 const STOP=new Set(['a','an','the','my','me','i','this','these','that','those','it','its','please','want','need','can','you','how','do','to','of','and','or','for','with','in','on','into','from','some','all','file','files','pdf','pdfs','document','documents','doc','docs','page','pages','make','get','help','would','like','is','be','so','up','than','way','one']);
@@ -93,6 +101,10 @@ export function matchTools(text,{limit=12}={}){
   if(tool.id==='rotate'&&params.angle&&/\b(turn|rotate|flip)\b/.test(q))score+=1;
   if(['extract','remove','split'].includes(tool.id)&&params.pages&&score>0)score+=1;
   if(tool.id==='compress'&&params.size)score+=3;
+  // The thing being changed outranks the verb: "remove metadata" is about metadata, not removing pages.
+  if(tool.id==='metadata'&&/\bmeta ?data\b|\bproperties\b|\bhidden data\b/.test(q))score+=4;
+  if(tool.id==='organize'&&/\b(add|insert)( an?)? blank\b|\binterleave\b|\bduplex\b|\b(double|two)[ -]?sided\b|\breverse\b/.test(q))score+=4;
+  if(tool.id==='forms'&&/\bform\b/.test(q))score+=2;
   return {...tool,score,hint:hintFor(tool,params),params};
  }).filter(r=>r.score>0).sort((a,b)=>b.score-a.score);
  return results.slice(0,limit);

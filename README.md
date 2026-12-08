@@ -23,14 +23,18 @@ npm run dev     # http://localhost:5173
 | Merge | Combine PDFs in the order you choose |
 | Split | Selected pages as one PDF, separate PDFs (ZIP), or several pages per sheet |
 | Extract / Remove | Keep or drop pages, chosen by thumbnail or typed range |
-| Organize | Drag to reorder, rotate or delete pages, with undo and redo |
-| Compress | Lossless or JPEG modes, batches of up to 50 files, side-by-side compare |
+| Organize | Drag to reorder, rotate or delete pages, reverse the order, interleave two-sided scans, insert blank pages; undo and redo |
+| Compress | Lossless or JPEG modes, optional target size, batches of up to 50 files, side-by-side or swipe compare |
 | Image → PDF | Bind JPGs and PNGs into one PDF |
 | PDF → JPG | Every page as an image, in a ZIP |
 | Rotate | Turn all pages 90°, 180° or 270° |
 | Watermark | Text or PNG/JPG with position, size, colour and opacity |
 | Page numbers | Six positions, formats like *Page 1 of 12*, custom start, optional unnumbered cover |
 | Pages per sheet | 1–16 pages per A4/Letter sheet with live preview |
+| Sign | Draw, type or upload a signature, click to place it on any pages, optional date |
+| Fill form | Fill text fields, checkboxes and dropdowns; optionally lock (flatten) the answers |
+| Crop | Drag a box or type margins in mm, for all pages or a range (hides, does not erase) |
+| Properties | Edit title, author, subject and keywords, or strip all metadata including XMP |
 
 ## Search and deep links
 

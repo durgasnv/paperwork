@@ -135,7 +135,8 @@ main { padding: 0 var(--gutter); }
 .tabs button.active { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 .tabs button.active span { color: var(--on-accent); opacity: .6; }
 .directory-filter-note { font: 12px var(--mono); color: var(--muted-2); }
-.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: 16px; overflow: hidden; }
+/* At most four columns: 16 tools fill complete rows at 4, 2 and 1 columns. */
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, max(260px, calc((100% - 3px) / 4))), 1fr)); gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: 16px; overflow: hidden; }
 .card { position: relative; text-align: left; border: 0; background: var(--paper); padding: 26px 24px; display: flex; flex-direction: column; gap: 28px; min-height: 170px; transition: background .25s; color: var(--ink); }
 .card:hover { background: var(--surface); }
 .card-top { display: flex; justify-content: space-between; align-items: center; font: 12px var(--mono); color: var(--muted-2); }
@@ -1047,3 +1048,30 @@ kbd {
 .file-card-moves button:hover:not(:disabled) { background: var(--ink); color: var(--paper); }
 .file-card-moves button:disabled { opacity: .35; }
 @media (max-width: 600px) { .file-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; } .file-thumb { height: 150px; } .page-enlarge { width: 36px; height: 36px; } }
+
+/* ---- Sign ---- */
+/* The pad is paper-white so ink reads exactly as it will on the page. */
+.sign-pad { display: block; width: 100%; height: 150px; background: #fbfaf6; border: 1px solid var(--line); border-radius: var(--radius-sm); touch-action: none; cursor: crosshair; }
+.sign-pad-actions { display: flex; justify-content: flex-end; margin-top: 6px; }
+.sign-pad-actions button { background: none; border: 1px solid var(--line); color: var(--muted); padding: 5px 10px; border-radius: var(--radius-sm); font: 500 12px var(--sans, inherit); cursor: pointer; }
+.sign-pad-actions button:hover { color: var(--ink); border-color: var(--muted-2); }
+.sign-mark { position: absolute; z-index: 3; outline: 1px dashed var(--accent); outline-offset: 2px; }
+.sign-mark img { display: block; width: 100%; height: auto; cursor: grab; touch-action: none; user-select: none; }
+.sign-mark img:active { cursor: grabbing; }
+.sign-date { display: block; font-family: Helvetica, Arial, "Liberation Sans", sans-serif; color: #262626; line-height: 1; white-space: nowrap; pointer-events: none; }
+.sign-remove { position: absolute; top: -9px; right: -20px; width: 18px; height: 18px; padding: 0; border-radius: 50%; border: 1px solid var(--line); background: var(--surface-2); color: var(--ink); font-size: 12px; line-height: 1; cursor: pointer; }
+
+/* ---- Crop: the kept area stays bright, the rest is dimmed ---- */
+.crop-box { position: absolute; z-index: 3; pointer-events: none; outline: 1px solid var(--accent); box-shadow: 0 0 0 9999px rgba(10, 10, 9, .55); }
+#page-preview[data-mode="crop"] .page-image { overflow: hidden; }
+#page-preview[data-mode="crop"] .page-image canvas { touch-action: none; }
+
+/* ---- Forms and properties ---- */
+.form-fields { display: grid; gap: 10px; }
+.form-fields textarea { resize: vertical; min-height: 64px; }
+.form-summary { font: 500 11px var(--mono); color: var(--muted); margin: 0; }
+.meta-help { display: block; margin-top: 4px; color: var(--muted); font-size: 12px; line-height: 1.5; }
+
+/* ---- Organize: blank pages and scan helpers ---- */
+.page-tile.is-blank strong { color: var(--muted); }
+.organize-tools { flex-wrap: wrap; }
