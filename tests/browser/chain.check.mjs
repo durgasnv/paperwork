@@ -16,7 +16,7 @@ try{
  await page.locator('#numberPosition').selectOption('top-right');
  assert.deepEqual(await page.locator('.watermark-overlay').evaluateAll(els=>els.map(e=>e.hidden?null:e.textContent)),[null,'Page 1 of 2','Page 2 of 2']);
  // The preview stamp sits where the export draws it: top right of the rendered page, inside its margin.
- await page.locator('.page-tile[data-index="1"] .thumbnail-note').waitFor({state:'hidden'});
+ await page.waitForFunction(()=>document.querySelector('.page-tile[data-index="1"] canvas')?.dataset.w);
  const placed=await page.locator('.page-tile[data-index="1"]').evaluate(tile=>{const c=tile.querySelector('canvas').getBoundingClientRect(),o=tile.querySelector('.watermark-overlay').getBoundingClientRect();return {right:(c.right-o.right)/c.width,top:(o.top-c.top)/c.height,inside:o.left>=c.left&&o.right<=c.right+0.5&&o.top>=c.top&&o.bottom<=c.bottom+0.5};});
  assert.ok(placed.inside&&placed.right<0.1&&placed.top<0.1,JSON.stringify(placed));
  await page.locator('#numberFormat').selectOption('{n}');await page.locator('#numberStart').fill('7');

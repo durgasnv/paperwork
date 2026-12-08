@@ -60,7 +60,7 @@ try{
  // Watermark preview lands where the export draws it.
  await page.goto('http://localhost:5173/app.html?tool=watermark');await page.locator('#files').setInputFiles(pdf('wm.pdf',three));
  await page.locator('#text').fill('REVIEW COPY');await page.locator('#watermarkPosition').selectOption('bottom-right');await page.locator('#watermarkSize').fill('40');
- await page.locator('.page-tile[data-index="0"] .thumbnail-note').waitFor({state:'hidden'});
+ await page.waitForFunction(()=>document.querySelector('.page-tile[data-index="0"] canvas')?.dataset.w);
  const preview=await page.locator('.page-tile[data-index="0"]').evaluate(tile=>{const c=tile.querySelector('canvas').getBoundingClientRect(),o=tile.querySelector('.watermark-overlay').getBoundingClientRect();return {left:(o.left-c.left)/c.width,right:(o.right-c.left)/c.width,font:getComputedStyle(tile.querySelector('.watermark-overlay')).fontFamily,transform:getComputedStyle(tile.querySelector('.watermark-overlay')).transform};});
  await page.locator('#run').click();await page.locator('#result a').first().waitFor();
  const saving=page.waitForEvent('download');await page.locator('#result a').first().click();const bytes=await readFile(await (await saving).path());

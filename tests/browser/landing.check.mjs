@@ -9,7 +9,7 @@ try{
  assert.equal(await page.locator('#grid').count(),0);
  assert.equal(await page.locator('script[src="app.js"]').count(),0);
  assert.ok(!requests.some(url=>/\/vendor\/|\/app\.js/.test(url)));
- assert.equal(await page.locator('[data-tool]').count(),12);
+ assert.equal(await page.locator('[data-tool]').count(),16);
  // Plain-language search pops up the matching tool and carries over the page numbers.
  await page.locator('#ask').fill('delete pages 3 and 5');
  const top=page.locator('#ask-results [data-index="0"]');
@@ -29,7 +29,7 @@ try{
  const links=await page.locator('a[href]').evaluateAll(nodes=>[...new Set(nodes.map(n=>n.getAttribute('href')))]);
  for(const href of links){if(href.startsWith('#'))assert.equal(await page.locator(href).count(),1);else{const response=await page.request.get(new URL(href,page.url()).href);assert.equal(response.status(),200);}}
  await page.getByRole('link',{name:'Open Paperwork',exact:false}).first().click();
- assert.match(page.url(),/\/app\.html$/);await page.locator('.card').first().waitFor();assert.equal(await page.locator('.card').count(),12);
+ assert.match(page.url(),/\/app\.html$/);await page.locator('.card').first().waitFor();assert.equal(await page.locator('.card').count(),16);
  await page.getByRole('link',{name:'About Paperwork',exact:true}).click();assert.equal(new URL(page.url()).pathname,'/');
  for(const tool of ['organize','compress','images','watermark']){
   await page.goto(`http://localhost:5173/app.html?tool=${tool}`);
