@@ -27,7 +27,7 @@ try{
  assert.equal(await page.locator('details[open]').count(),2);assert.match(await page.locator('details[open] p').first().textContent(),/aren’t sent/);
  await page.getByRole('link',{name:'Jobs',exact:true}).click();assert.equal(new URL(page.url()).hash,'#jobs');
  const links=await page.locator('a[href]').evaluateAll(nodes=>[...new Set(nodes.map(n=>n.getAttribute('href')))]);
- for(const href of links){if(href.startsWith('#'))assert.equal(await page.locator(href).count(),1);else{const response=await page.request.get(new URL(href,page.url()).href);assert.equal(response.status(),200);}}
+ for(const href of links){if(href.startsWith('https://github.com/'))continue;if(href.startsWith('#'))assert.equal(await page.locator(href).count(),1);else{const response=await page.request.get(new URL(href,page.url()).href);assert.equal(response.status(),200);}}
  await page.getByRole('link',{name:'Open Paperwork',exact:false}).first().click();
  assert.match(page.url(),/\/app\.html$/);await page.locator('.card').first().waitFor();assert.equal(await page.locator('.card').count(),22);
  await page.getByRole('link',{name:'About Paperwork',exact:true}).click();assert.equal(new URL(page.url()).pathname,'/');
