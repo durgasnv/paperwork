@@ -6,6 +6,7 @@ try{
  page.on('pageerror',e=>errors.push(e.message));page.on('request',r=>requests.push(r.url()));
  await page.goto('http://localhost:5173');
  assert.match(await page.title(),/hot off the press/);
+ const share=new URL(await page.locator('meta[property="og:image"]').getAttribute('content'));assert.equal((await page.request.get(`http://localhost:5173${share.pathname}`)).status(),200);
  assert.equal(await page.locator('#grid').count(),0);
  assert.equal(await page.locator('script[src="app.js"]').count(),0);
  assert.ok(!requests.some(url=>/\/vendor\/|\/app\.js/.test(url)));
