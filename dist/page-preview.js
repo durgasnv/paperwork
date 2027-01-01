@@ -2,6 +2,7 @@ import {flip} from './flip.js';
 import {createHistory} from './history.js';
 import {readSheetOptions} from './sheet-controls.js';
 import {sheetLayout} from './sheets.js';
+import {imageBox} from './image-watermark.js';
 import {parsePages,numberOptions,pageLabels,watermarkOptions} from './engine.js';
 import {MM,reverseOrder,interleaveHalves} from './pdf-edit.js';
 import {headerOptions,headerStamps,resizeOptions,resizeTarget} from './page-tools.js';
@@ -23,7 +24,15 @@ export function stampBox(text,size,position,w,h){
 export function placeStamp(el,canvas,stamp){
  const w=Number(canvas.dataset.w),h=Number(canvas.dataset.h);
  if(!stamp||!w||!h||canvas.offsetWidth<2){el.hidden=true;return;}
- const k=canvas.offsetWidth/w,box=stampBox(stamp.text,stamp.size,stamp.position,w,h);
+ const k=canvas.offsetWidth/w;
+ el.classList.toggle('is-image',!!stamp.image);
+ if(stamp.image){
+  const box=imageBox(w,h,stamp.image,stamp.percent,stamp.position);el.hidden=false;el.textContent='';
+  Object.assign(el.style,{left:`${canvas.offsetLeft+box.x*k}px`,top:`${canvas.offsetTop+(h-box.y-box.height)*k}px`,width:`${box.width*k}px`,height:`${box.height*k}px`,backgroundImage:`url("${stamp.image.url}")`,opacity:String(stamp.opacity)});
+  return;
+ }
+ el.style.width=el.style.backgroundImage='';
+ const box=stampBox(stamp.text,stamp.size,stamp.position,w,h);
  el.hidden=false;el.textContent=stamp.text;
  Object.assign(el.style,{left:`${canvas.offsetLeft+box.x*k}px`,top:`${canvas.offsetTop+(h-box.y-box.ascent)*k}px`,fontSize:`${box.size*k}px`,lineHeight:`${box.height*k}px`,height:`${box.height*k}px`,color:stamp.color,opacity:String(stamp.opacity)});
 }
@@ -47,7 +56,12 @@ export function readStamps(count,fileName=''){
    return pageLabels(count,settings).map(text=>text&&{text,size:settings.size,position:settings.position,color:'#333333',opacity:1});}
   catch{return Array(count).fill(null);}
  }
- if($('#text')&&$('#watermarkType')?.value!=='image'){
+ if($('#watermarkImage')&&$('#watermarkTypeImage').checked){
+  const {url,width,height}=$('#imageWatermarkFields').dataset,percent=Number($('#watermarkWidth').value),opacity=Number($('#watermarkOpacity').value)/100;
+  if(!url||!(percent>=5&&percent<=80)||!(opacity>=.05&&opacity<=1))return Array(count).fill(null);
+  return Array(count).fill({image:{url,width:Number(width),height:Number(height)},percent,position:$('#watermarkPosition').value,opacity});
+ }
+ if($('#text')){
   try{const s=watermarkOptions({text:$('#text').value,size:$('#watermarkSize').value,opacity:Number($('#watermarkOpacity').value)/100,color:$('#watermarkColor').value,position:$('#watermarkPosition').value});
    return Array(count).fill({text:s.text,size:s.size,position:s.position,color:s.color,opacity:s.opacity});}
   catch{return Array(count).fill(null);}
@@ -317,7 +331,7 @@ export function createPagePreview({root, getLibraries, onChange, onError}) {
     if(mode==='sheets'&&state.length%plan.count){for(let i=state.length%plan.count;i<plan.count;i++){const slot=document.createElement('div');slot.className='sheet-slot';slot.setAttribute('aria-hidden','true');sheetCells.append(slot);}}
     grid.classList.toggle('is-compact',mode!=='sheets'&&!LARGE.includes(mode)&&state.length>50);
     const blanks=state.filter(p=>p.blank).length;
-    status.textContent=mode==='redact'?`${doc.numPages} page${doc.numPages===1?'':'s'}. Drag a box over anything you want to hide. Drag a box to move it, or its corner to resize it.`:mode==='addtext'?`${doc.numPages} page${doc.numPages===1?'':'s'}. Click where the text should go, then type it in the settings. Drag text to move it.`:mode==='sign'?signStatus():mode==='crop'?`${doc.numPages} page${doc.numPages===1?'':'s'}. Drag the edges or corners to choose what to keep. Drag inside the box to move it.`:mode==='sheets'?`${Math.ceil(doc.numPages/plan.count)} ${plan.orientation.toLowerCase()} sheet(s) · ${plan.count} pages per sheet · ${plan.columns} columns × ${plan.rows} rows. Last sheet keeps unused space blank.`:mode==='preview'?`${doc.numPages} page${doc.numPages===1?'':'s'}. Original document preview; settings apply to the downloaded PDF.`:mode==='organize'?`${state.length-blanks} of ${doc.numPages} pages kept${blanks?` · ${blanks} blank page${blanks===1?'':'s'} added`:''}. Drag pages or use the arrow buttons. Remove and rotate individual pages below.`:`${doc.numPages} page${doc.numPages===1?'':'s'}. Click thumbnails to ${mode==='remove'?'mark pages for removal':'select pages'} or enter ranges in settings.`;
+    status.textContent=mode==='redact'?`${doc.numPages} page${doc.numPages===1?'':'s'}. Drag a box over anything you want to hide. Drag a box to move it, or its corner to resize it.`:mode==='addtext'?`${doc.numPages} page${doc.numPages===1?'':'s'}. Click where the text should go, then type it in the settings. Drag text to move it.`:mode==='sign'?signStatus():mode==='crop'?`${doc.numPages} page${doc.numPages===1?'':'s'}. Drag the edges or corners to choose what to keep. Drag inside the box to move it.`:mode==='sheets'?`${Math.ceil(doc.numPages/plan.count)} ${plan.orientation.toLowerCase()} sheet(s) · ${plan.count} pages per sheet · ${plan.columns} columns × ${plan.rows} rows. Last sheet keeps unused space blank.`:mode==='preview'?`${doc.numPages} page${doc.numPages===1?'':'s'}. ${['watermark','numbers','headers'].includes(root.dataset.tool)?'Shown with your settings, as the finished PDF will look.':'Original document preview; settings apply to the downloaded PDF.'}`:mode==='organize'?`${state.length-blanks} of ${doc.numPages} pages kept${blanks?` · ${blanks} blank page${blanks===1?'':'s'} added`:''}. Drag pages or use the arrow buttons. Remove and rotate individual pages below.`:`${doc.numPages} page${doc.numPages===1?'':'s'}. Click thumbnails to ${mode==='remove'?'mark pages for removal':'select pages'} or enter ranges in settings.`;
     if(!state.length)status.textContent='No pages kept. Reset pages to start again.';
     showProgress();
     syncSelection();

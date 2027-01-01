@@ -26,7 +26,7 @@ try{
  await page.getByRole('button',{name:'Move b.pdf earlier',exact:true}).click();
  assert.match(await page.locator('.file-card strong').first().textContent(),/b\.pdf/);
  const row=await page.locator('#filelist .file').first().evaluate(r=>({name:r.querySelector('.file-name').getBoundingClientRect().width,grip:r.querySelector('.file-grip').getBoundingClientRect().width,height:r.getBoundingClientRect().height}));
- assert.ok(row.name>row.grip*4&&row.height<60,JSON.stringify(row));
+ assert.ok(row.name>200&&row.grip<20&&row.height<110,JSON.stringify(row));
  await page.locator('#files').setInputFiles([{name:'broken.pdf',mimeType:'application/pdf',buffer:Buffer.from('%PDF-1.4 not really')}]);
  await page.locator('.file-card.is-unreadable .no-preview',{hasText:'No preview'}).waitFor();
  await page.locator('#close').click();

@@ -74,7 +74,7 @@ for(const quality of ['lossless','balanced','strong']){
  ]);
  assert.equal(await page.locator('#filelist .file').count(),3);
  await page.locator('#quality').selectOption(quality);
- await page.getByRole('button',{name:'Compress all (3) ↗',exact:true}).click();
+ await page.getByRole('button',{name:'Compress all (3)',exact:true}).click();
  await page.locator('#result a').waitFor({timeout:60000});
  assert.equal(await page.locator('.batch-row[data-status=error]').count(),1);
  assert.equal(await page.locator('.batch-row[data-status=success]').count(),2);

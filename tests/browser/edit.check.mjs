@@ -26,7 +26,7 @@ try{
  await page.locator('.page-tile[data-index="1"] .sign-mark img').waitFor();
  assert.equal(await page.locator('.page-tile[data-index="0"] .sign-mark').count(),0);
  await page.locator('#signDate').check();assert.equal(await page.locator('.sign-date').isVisible(),true);
- assert.equal(await page.locator('#run').textContent(),'Sign PDF ↗');await page.locator('#run').click();
+ assert.equal(await page.locator('#run').textContent(),'Sign PDF');await page.locator('#run').click();
  let out=await result();assert.equal(out.name,'contract-signed.pdf');
  const xobjects=i=>out.doc.getPage(i).node.Resources()?.lookup(PDFName.of('XObject'))?.keys().length||0;
  assert.equal(xobjects(0),0);assert.equal(xobjects(1),1);

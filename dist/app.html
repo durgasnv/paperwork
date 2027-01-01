@@ -1,27 +1,27 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="Merge, split, compress, sign and organize PDFs in this browser tab. Your files stay on your device."><meta name="theme-color" content="#74d796"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="icon-192.png"><title>Paperwork: Your PDF workbench</title><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;700;800&display=swap"><link rel="stylesheet" href="style.css"></head>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="Merge, split, compress, sign and organize PDFs in this browser tab. Your files stay on your device."><meta name="theme-color" content="#1D3FBF"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="icon-192.png"><title>Paperwork: Your PDF print shop</title><link rel="preload" href="fonts/bricolage-latin.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="style.css"></head>
 <body>
-<header class="app-header"><div class="app-nav"><a class="brand" href="./" aria-label="Paperwork home">paperwork<span class="cursor">_</span></a><nav aria-label="App navigation"><a href="./">About Paperwork</a><a href="#tools">Tools</a><a href="#how">Process</a><button id="privacy" class="nav-btn" type="button">Local &amp; private</button><button id="btn-shortcuts" class="nav-btn" type="button" aria-label="Keyboard shortcuts">Shortcuts</button><button class="nav-btn" type="button" data-motion-toggle hidden></button></nav><span class="header-status"><span data-net-status>ready</span></span></div></header>
+<header class="app-header"><div class="app-nav wrap"><a class="brand" href="./" aria-label="Paperwork home">Paperwork</a><nav aria-label="App navigation"><a href="./">About Paperwork</a><a href="#tools">Tools</a><button id="privacy" class="nav-btn" type="button">Local &amp; private</button><button id="btn-shortcuts" class="nav-btn" type="button">Keyboard shortcuts</button><button class="nav-btn" type="button" data-motion-toggle hidden></button></nav><span class="header-status"><span data-net-status>ready</span></span></div></header>
 <main>
-<section class="command-hero" aria-labelledby="command-title">
- <h1 id="command-title">What does this PDF need?</h1>
- <p>Say it in plain words. Paperwork finds the right tool, so you never have to go looking through menus.</p>
+<section class="command-hero wrap" aria-labelledby="command-title">
+ <h1 id="command-title" class="printed">What does this PDF need?</h1>
+ <p>Say it in plain words and Paperwork finds the right job. Or drop a file anywhere on this page.</p>
  <div class="palette" id="palette">
   <label class="search"><input id="search" type="text" autocomplete="off" spellcheck="false" placeholder="e.g. make this smaller than 2 MB" role="combobox" aria-expanded="false" aria-controls="search-results" aria-autocomplete="list" aria-label="Describe what you need, or search tools"><kbd aria-hidden="true">/</kbd></label>
   <div id="search-results" class="palette-results" role="listbox" aria-label="Suggested tools"></div>
  </div>
  <div class="chips" id="chips"><button type="button">merge my invoices into one</button><button type="button">make this smaller than 2 MB</button><button type="button">delete pages 3 and 5</button><button type="button">put these photos in a pdf</button></div>
 </section>
-<section class="quick-start" aria-label="Quick start"><div id="launchpad"><button data-launch="merge"><strong>Bring it together.</strong><span>Merge PDFs into one good thing.</span></button><button data-launch="compress"><strong>Lighten the load.</strong><span>Compress one file. Or the whole batch.</span></button><button data-launch="organize"><strong>Find your flow.</strong><span>Reorder, rotate, and tidy your pages.</span></button></div></section>
-<section id="tools" class="directory"><div class="directory-top"><h2>Every tool, one keystroke away.</h2><div class="tabs" role="group" aria-label="Filter tools"><button class="active" aria-pressed="true" data-filter="All tools">All tools <span>22</span></button><button aria-pressed="false" data-filter="Organize">Organize <span>7</span></button><button aria-pressed="false" data-filter="Optimize">Optimize <span>2</span></button><button aria-pressed="false" data-filter="Convert">Convert <span>4</span></button><button aria-pressed="false" data-filter="Edit">Edit <span>9</span></button></div></div><div class="directory-results"><div id="grid" class="grid"></div><p id="empty" hidden><span>No tools match that. Try different words, or another filter.</span><button id="clear-search" type="button">Clear search</button></p></div></section>
-<section id="how" class="process"><div class="process-title"><h2>Three moves.<br>Job done.</h2></div><div><b>Pick</b><p>Choose a tool and add your files.</p></div><div><b>Make</b><p>Adjust the settings. Make it yours.</p></div><div><b>Keep</b><p>Download your result and carry on.</p></div></section>
-</main><footer class="app-footer"><a class="brand" href="./">paperwork<span>_</span></a><span>Small tools. Big difference.</span><span>Runs locally</span></footer>
+<section class="quick-start wrap" aria-label="Quick start"><div id="launchpad"><button data-launch="merge" data-machine="merge"><strong>Merge</strong><span>Staples several PDFs into one.</span></button><button data-launch="compress" data-machine="compress"><strong>Compress</strong><span>Squeezes one file, or a whole batch.</span></button><button data-launch="organize" data-machine="organize"><strong>Organize</strong><span>Puts pages back in the right order.</span></button></div></section>
+<section id="tools" class="directory"><div class="wrap"><div class="directory-top"><h2>The job board.</h2><div class="tabs" role="group" aria-label="Filter tools"><button class="active" aria-pressed="true" data-filter="All tools">All tools <span>22</span></button><button aria-pressed="false" data-filter="Organize">Organize <span>7</span></button><button aria-pressed="false" data-filter="Optimize">Optimize <span>2</span></button><button aria-pressed="false" data-filter="Convert">Convert <span>4</span></button><button aria-pressed="false" data-filter="Edit">Edit <span>9</span></button></div></div><div class="directory-results"><div id="grid" class="grid"></div><p id="empty" hidden><span>No tools match that. Try different words, or another filter.</span><button id="clear-search" type="button">Clear search</button></p></div></div></section>
+<section id="how" class="process wrap"><h2>In one side, out the other.</h2><ol><li><h3>Feed it in</h3><p>Choose a job and add your files.</p></li><li><h3>Pull the lever</h3><p>Adjust the settings, then run it.</p></li><li><h3>Take it home</h3><p>Download the finished copy, or send it on to the next job.</p></li></ol></section>
+</main><footer class="app-footer wrap"><div data-strip></div><p>Paperwork runs in your browser tab. Your files stay on your device.</p></footer>
 <dialog id="workspace" aria-labelledby="toolTitle">
 <div class="workspace-shell">
   <div class="workspace-top">
-    <button id="close" type="button">← All tools</button>
+    <button id="close" type="button">All tools</button>
     <div class="workspace-title"><h2 id="toolTitle"></h2></div>
-    <span class="workspace-private">Files stay on your device</span>
+    <span class="workspace-private">Files stay on this device</span>
   </div>
   <div class="workspace-body">
     <nav id="workspace-tools" aria-label="PDF tools"></nav>
@@ -42,22 +42,23 @@
               <button id="btn-select-clear" type="button">Clear</button>
             </div>
           </div>
-          <span id="workspace-file-count">No files yet</span>
+          <div class="stage-files"><span id="workspace-file-count">No files yet</span><button id="clear-files" type="button" hidden>Remove file</button></div>
         </div>
 
-        <div id="workspace-empty"><span class="empty-document" aria-hidden="true">↥</span><h3>Your document goes here.</h3><p>Add files to begin. Your pages and results appear here.</p></div>
+        <div id="workspace-empty"><div data-press=""></div><h3>The press is empty.</h3><p>Add a file to begin. Your pages and the finished copy show up here.</p></div>
         <div id="result" hidden></div>
       </section>
+      <div id="press-run" aria-hidden="true" hidden><div data-press=""></div><p>Printing</p></div>
       <aside class="workspace-settings" aria-label="Tool settings">
         <p id="toolDesc"></p>
-        <label id="dropzone" class="dropzone"><span class="upload-icon" aria-hidden="true">↑</span><strong>Add your files</strong><span>Drop here or click to choose</span><span>Up to 50 MB each</span><input id="files" type="file" accept="application/pdf" class="visually-hidden" multiple></label>
-        <div class="queue-label">Selected files</div><div id="filelist"></div><div id="settings"></div><p class="safe">Processed locally. No uploads.</p>
+        <label id="dropzone" class="dropzone"><strong>Add your files</strong><span>Drop here or click to choose</span><span>Up to 50 MB each</span><input id="files" type="file" accept="application/pdf" class="visually-hidden" multiple></label>
+        <div class="queue-label">Selected files</div><div id="filelist"></div><div id="settings"></div><p class="safe">Your files stay on this device.</p>
       </aside>
     </div>
   </div>
   <div class="workspace-actions">
-    <div class="workspace-feedback"><p id="error" role="alert"></p><p id="notice" role="status"></p><div id="progress" hidden><progress></progress><span>Working on your document…</span></div><span class="workspace-hint">Your files. Your device. Your workspace.</span></div>
-    <a id="sticky-download" hidden>Download result ↓</a><button id="run" class="primary" disabled>Process PDF ↗</button>
+    <div class="workspace-feedback"><p id="error" role="alert"></p><p id="notice" role="status"></p><div id="progress" hidden><progress></progress><span>Working on your document…</span></div><span class="workspace-hint">Ready when you are.</span></div>
+    <a id="sticky-download" hidden>Download result</a><button id="run" class="primary" disabled>Process PDF</button>
   </div>
 </div>
 </dialog>
@@ -65,7 +66,7 @@
 <dialog id="shortcuts-modal" class="shortcuts-modal" aria-labelledby="shortcuts-title">
   <div class="shortcuts-card">
     <div class="shortcuts-header">
-      <h3 id="shortcuts-title">Keyboard Shortcuts</h3>
+      <h3 id="shortcuts-title">Keyboard shortcuts</h3>
       <button id="close-shortcuts" type="button" aria-label="Close shortcuts">×</button>
     </div>
     <ul class="shortcuts-list">
@@ -83,16 +84,16 @@
 <dialog id="privacy-modal" class="shortcuts-modal" aria-labelledby="privacy-title">
   <div class="shortcuts-card">
     <div class="shortcuts-header">
-      <h3 id="privacy-title">Local & Private</h3>
+      <h3 id="privacy-title">Local and private</h3>
       <button id="close-privacy" type="button" aria-label="Close privacy dialog">×</button>
     </div>
     <div class="privacy-modal-body">
       <p><strong>Your files never leave your device.</strong></p>
-      <p>All PDF processing, rendering, and previews execute entirely locally in your browser using Web Workers and local memory.</p>
+      <p>Your browser does all the work, in this tab. Files you choose on the welcome page wait in this browser’s storage until the app opens, then they are removed from it.</p>
       <ul class="privacy-modal-points">
-        <li><span>Zero uploads</span>No server-side document processing queue</li>
-        <li><span>No tracking</span>No accounts, telemetry, or analytics cookies</li>
-        <li><span>Direct downloads</span>Exported PDFs are assembled directly in memory</li>
+        <li><span>No uploads</span>There is no server that handles documents.</li>
+        <li><span>No tracking</span>No accounts, analytics or cookies.</li>
+        <li><span>Direct downloads</span>Finished files are made in this tab and saved by your browser.</li>
       </ul>
     </div>
     <p class="shortcuts-foot">Press <kbd>Esc</kbd> to return.</p>
@@ -101,9 +102,8 @@
 
 <div id="global-drag-overlay" class="global-drag-overlay" hidden>
   <div class="drag-overlay-box">
-    <span class="drag-icon">↑</span>
-    <h3>Drop PDF or images here</h3>
-    <p>Release to open directly in Paperwork</p>
+    <h3>Drop it on the press.</h3>
+    <p>PDFs, JPGs and PNGs</p>
   </div>
 </div>
 

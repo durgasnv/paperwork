@@ -5,11 +5,11 @@ try{
  const page=await browser.newPage({viewport:{width:1440,height:1100}}),errors=[],requests=[];
  page.on('pageerror',e=>errors.push(e.message));page.on('request',r=>requests.push(r.url()));
  await page.goto('http://localhost:5173');
- assert.match(await page.title(),/Your desk is a mess/);
+ assert.match(await page.title(),/hot off the press/);
  assert.equal(await page.locator('#grid').count(),0);
  assert.equal(await page.locator('script[src="app.js"]').count(),0);
  assert.ok(!requests.some(url=>/\/vendor\/|\/app\.js/.test(url)));
- assert.equal(await page.locator('[data-tool]').count(),22);
+ assert.equal(await page.locator('[data-job]').count(),22);
  // Plain-language search pops up the matching tool and carries over the page numbers.
  await page.locator('#ask').fill('delete pages 3 and 5');
  const top=page.locator('#ask-results [data-index="0"]');
@@ -23,9 +23,9 @@ try{
   if(width===1440)await page.screenshot({path:'/tmp/paperwork-landing-desktop.png',fullPage:true});
   if(width===390)await page.screenshot({path:'/tmp/paperwork-landing-mobile.png',fullPage:true});
  }
- await page.locator('summary',{hasText:'Are my documents uploaded?'}).click();
- assert.equal(await page.locator('details[open]').count(),1);assert.match(await page.locator('details[open] p').textContent(),/aren’t sent/);
- await page.getByRole('link',{name:'tools',exact:true}).click();assert.equal(new URL(page.url()).hash,'#tools');
+ await page.locator('summary',{hasText:'Do I need an account?'}).click();
+ assert.equal(await page.locator('details[open]').count(),2);assert.match(await page.locator('details[open] p').first().textContent(),/aren’t sent/);
+ await page.getByRole('link',{name:'Jobs',exact:true}).click();assert.equal(new URL(page.url()).hash,'#jobs');
  const links=await page.locator('a[href]').evaluateAll(nodes=>[...new Set(nodes.map(n=>n.getAttribute('href')))]);
  for(const href of links){if(href.startsWith('#'))assert.equal(await page.locator(href).count(),1);else{const response=await page.request.get(new URL(href,page.url()).href);assert.equal(response.status(),200);}}
  await page.getByRole('link',{name:'Open Paperwork',exact:false}).first().click();

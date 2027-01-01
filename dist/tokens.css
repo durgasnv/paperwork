@@ -1,27 +1,17 @@
-/* Paperwork: one set of tokens for the landing page and the app. */
+/* Paperwork: one set of tokens for the welcome page and the app.
+   Two-colour print shop: blue ink on pale stock, pink and yellow as the second and third drums. No blurred shadows, no gradients. */
+@font-face { font-family: "Bricolage Grotesque"; src: url("./fonts/bricolage-latin.woff2") format("woff2"); font-weight: 200 800; font-display: swap; unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212; }
+@font-face { font-family: "Bricolage Grotesque"; src: url("./fonts/bricolage-latin-ext.woff2") format("woff2"); font-weight: 200 800; font-display: swap; unicode-range: U+0100-0130, U+0132-0151, U+0154-017F, U+01A0-01B0, U+01CD-01CE, U+0218-021B, U+1E80-1E85, U+1E9E, U+20A6, U+20A8-20AB, U+20AD-20BF; }
+@font-face { font-family: "B612 Mono"; src: url("./fonts/b612-mono-latin-700.woff2") format("woff2"); font-weight: 700; font-display: swap; }
 :root {
   color-scheme: light;
-  --space-3xs: 2px; --space-2xs: 4px; --space-xs: 8px; --space-sm: 12px; --space-md: 16px; --space-lg: 24px; --space-xl: 40px; --space-2xl: 64px; --space-3xl: 96px; --space-4xl: 144px;
-  --text-xs: 0.8125rem; --text-sm: 1rem; --text-md: 1.125rem; --text-lg: 1.25rem; --text-xl: 1.5625rem; --text-2xl: 1.953rem; --text-3xl: 2.441rem;
-  --text-display-s: clamp(2.25rem, 4vw + 0.5rem, 3.75rem); --text-display: clamp(2.75rem, 5vw + 1rem, 5.25rem);
-  --text-section: clamp(2.25rem, 3.4vw + 1rem, 4rem); --text-title: clamp(1.25rem, 0.4vw + 1.125rem, 1.5rem); --text-lead: clamp(1.25rem, 0.35vw + 1.125rem, 1.5rem);
-  --text-poster: clamp(3rem, 7.2vw, 6.5rem); --text-figure: clamp(8rem, 18vw, 17rem);
-  --ease-out: cubic-bezier(0.16, 1, 0.3, 1); --ease-in: cubic-bezier(0.7, 0, 0.84, 0); --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
-  --dur-micro: 120ms; --dur-short: 220ms; --dur-long: 420ms;
-  --color-error: oklch(47% 0.18 27); --color-success: oklch(45% 0.11 150); --color-warning: oklch(58% 0.12 70);
-  --container: 1440px; --gutter: 64px; --gap-columns: 32px; --section-gap-s: 120px; --section-gap: 144px; --section-gap-l: 176px;
-  --z-base: 1; --z-raised: 10; --z-dropdown: 100; --z-sticky: 200; --z-sticky-nav: 300; --z-modal: 400; --z-toast: 500; --z-tooltip: 600;
-  /* Office copy paper: four stock colours, white, and one ink. Orange only ever means "go"; canary only ever means "selected". */
-  --color-paper: oklch(97% 0.012 150); --color-paper-2: oklch(86% 0.085 10); --color-paper-3: oklch(99.2% 0.004 150);
-  --color-ink: oklch(21% 0.035 160); --color-ink-2: oklch(28% 0.035 160); --color-muted: oklch(35% 0.03 160);
-  --color-rule: oklch(52% 0.03 160); --color-rule-2: oklch(86% 0.015 150); --color-on-ink: oklch(94% 0.03 150);
-  --color-field: oklch(81% 0.15 152); --color-field-soft: oklch(91% 0.05 152);
-  --copy-green: oklch(88% 0.1 152); --copy-yellow: oklch(92% 0.15 98); --copy-pink: oklch(87% 0.08 10); --copy-blue: oklch(86% 0.075 235);
-  --color-accent: oklch(92% 0.15 98); --color-accent-ink: oklch(21% 0.035 160); --color-action: oklch(72% 0.185 42); --color-focus: oklch(21% 0.035 160);
-  --font-display: "Archivo", system-ui, sans-serif; --font-body: "Archivo", system-ui, sans-serif;
-  --radius-card: 0; --radius-pill: 999px; --rule-hair: 1px;
-  --shadow-card: 0 1px 0 oklch(21% 0.035 160 / 0.2), 0 4px 10px oklch(21% 0.035 160 / 0.12);
-  --shadow-sheet: 0 14px 30px oklch(21% 0.035 160 / 0.26), 0 2px 4px oklch(21% 0.035 160 / 0.14);
-  --shadow-hard: 4px 4px 0 var(--color-ink);
-  --tracking-display: -0.025em; --tracking-title: -0.015em; --display-weight: 800;
+  --blue: #1D3FBF; --pink: #FF4B8B; --yellow: #FFD60A; --navy: #142C8C; --stock: #EFF3F1; --sheet: #FFFFFF; --tint: #DFE6F3; --night: #0D1F69;
+  --space-3xs: 2px; --space-2xs: 4px; --space-xs: 8px; --space-sm: 12px; --space-md: 16px; --space-lg: 24px; --space-xl: 40px; --space-2xl: 64px; --space-3xl: 96px;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --dur-micro: 100ms;
+  --pad: clamp(20px, 4.4vw, 64px); --wide: 1312px; --band: clamp(56px, 8vw, 112px);
+  --color-error: #A80F45; --color-focus: var(--navy);
+  --font: "Bricolage Grotesque", system-ui, sans-serif; --font-flap: "B612 Mono", ui-monospace, monospace;
+  --off-register: 6px 5px 0 var(--pink);
+  --halftone: radial-gradient(var(--pink) 23%, transparent 25%) 0 0 / 9px 9px;
 }

@@ -31,7 +31,7 @@ async function read(file,getLibraries){
  }finally{task.destroy().catch(()=>{});}
 }
 
-export function createFilePreview({root,getLibraries,onMove}){
+export function createFilePreview({root,getLibraries,onMove,onRemove}){
  let generation=0;
  const make=(tag,className,text)=>{const n=document.createElement(tag);if(className)n.className=className;if(text!==undefined)n.textContent=text;return n;};
  function reset(){generation++;root.replaceChildren();root.hidden=true;}
@@ -59,6 +59,7 @@ export function createFilePreview({root,getLibraries,onMove}){
     }
     card.append(moves);
    }
+   const remove=make('button','file-card-remove','Remove');remove.type='button';remove.setAttribute('aria-label',`Remove ${file.name} from the list`);remove.onclick=()=>onRemove(index);card.append(remove);
    list.append(card);return {card,frame,meta,file};
   });
   root.replaceChildren(heading,summary,list);
