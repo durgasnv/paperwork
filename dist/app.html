@@ -1,44 +1,42 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#0e0f0d"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="icon-192.png"><title>Paperwork — Your PDF workbench</title><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="style.css"></head>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="Merge, split, compress, sign and organize PDFs in this browser tab. Your files stay on your device."><meta name="theme-color" content="#74d796"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="icon-192.png"><title>Paperwork: Your PDF workbench</title><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;700;800&display=swap"><link rel="stylesheet" href="style.css"></head>
 <body>
-<header class="app-header"><div class="app-nav"><a class="brand" href="./" aria-label="Paperwork home">paperwork<span class="cursor">_</span></a><nav aria-label="App navigation"><a href="./">About Paperwork</a><a href="#tools">tools</a><a href="#how">process</a><button id="privacy" class="nav-btn" type="button">◈ local &amp; private</button><button id="btn-shortcuts" class="nav-btn" type="button" aria-label="Keyboard shortcuts">⌨ shortcuts</button></nav><span class="header-status"><i></i><span data-net-status>ready</span></span></div></header>
+<header class="app-header"><div class="app-nav"><a class="brand" href="./" aria-label="Paperwork home">paperwork<span class="cursor">_</span></a><nav aria-label="App navigation"><a href="./">About Paperwork</a><a href="#tools">Tools</a><a href="#how">Process</a><button id="privacy" class="nav-btn" type="button">Local &amp; private</button><button id="btn-shortcuts" class="nav-btn" type="button" aria-label="Keyboard shortcuts">Shortcuts</button><button class="nav-btn" type="button" data-motion-toggle hidden></button></nav><span class="header-status"><span data-net-status>ready</span></span></div></header>
 <main>
 <section class="command-hero" aria-labelledby="command-title">
- <div class="kicker">⌘K · 16 tools, one box</div>
  <h1 id="command-title">What does this PDF need?</h1>
  <p>Say it in plain words. Paperwork finds the right tool, so you never have to go looking through menus.</p>
  <div class="palette" id="palette">
-  <label class="search"><span aria-hidden="true">›</span><input id="search" type="text" autocomplete="off" spellcheck="false" placeholder="e.g. make this smaller than 2 MB" role="combobox" aria-expanded="false" aria-controls="search-results" aria-autocomplete="list" aria-label="Describe what you need, or search tools"><kbd>⌘K</kbd></label>
+  <label class="search"><input id="search" type="text" autocomplete="off" spellcheck="false" placeholder="e.g. make this smaller than 2 MB" role="combobox" aria-expanded="false" aria-controls="search-results" aria-autocomplete="list" aria-label="Describe what you need, or search tools"><kbd aria-hidden="true">/</kbd></label>
   <div id="search-results" class="palette-results" role="listbox" aria-label="Suggested tools"></div>
  </div>
  <div class="chips" id="chips"><button type="button">merge my invoices into one</button><button type="button">make this smaller than 2 MB</button><button type="button">delete pages 3 and 5</button><button type="button">put these photos in a pdf</button></div>
 </section>
-<section class="quick-start" aria-label="Quick start"><div class="quick-heading"><span>quick start</span><span>no uploads · no account</span></div><div id="launchpad"><button data-launch="merge"><span class="quick-number">01</span><div><h2>Bring it together.</h2><p>Merge PDFs into one good thing.</p></div><span class="quick-arrow">↗</span></button><button data-launch="compress"><span class="quick-number">02</span><div><h2>Lighten the load.</h2><p>Compress one file. Or the whole batch.</p></div><span class="quick-arrow">↗</span></button><button data-launch="organize"><span class="quick-number">03</span><div><h2>Find your flow.</h2><p>Reorder, rotate, and tidy your pages.</p></div><span class="quick-arrow">↗</span></button></div></section>
-<section id="tools" class="directory"><div class="directory-top"><h2>Every tool, one keystroke away.</h2><div class="tabs" role="group" aria-label="Filter tools"><button class="active" data-filter="All tools">All tools <span>16</span></button><button data-filter="Organize">Organize <span>6</span></button><button data-filter="Optimize">Optimize <span>2</span></button><button data-filter="Convert">Convert <span>2</span></button><button data-filter="Edit">Edit <span>6</span></button></div></div><div class="directory-results"><div id="grid" class="grid"></div><p id="empty" hidden><span>No tools match that. Try different words, or another filter.</span><button id="clear-search" type="button">Clear search</button></p></div></section>
-<section id="how" class="process"><div class="process-title"><h2>Three moves.<br>Job done.</h2></div><div><b>01 / PICK</b><p>Choose a tool and add your files.</p></div><div><b>02 / MAKE</b><p>Adjust the settings. Make it yours.</p></div><div><b>03 / KEEP</b><p>Download your result and carry on.</p></div></section>
-</main><footer class="app-footer"><a class="brand" href="./">paperwork<span>_</span></a><span>small tools. big difference.</span><span>runs locally</span></footer>
+<section class="quick-start" aria-label="Quick start"><div id="launchpad"><button data-launch="merge"><strong>Bring it together.</strong><span>Merge PDFs into one good thing.</span></button><button data-launch="compress"><strong>Lighten the load.</strong><span>Compress one file. Or the whole batch.</span></button><button data-launch="organize"><strong>Find your flow.</strong><span>Reorder, rotate, and tidy your pages.</span></button></div></section>
+<section id="tools" class="directory"><div class="directory-top"><h2>Every tool, one keystroke away.</h2><div class="tabs" role="group" aria-label="Filter tools"><button class="active" aria-pressed="true" data-filter="All tools">All tools <span>22</span></button><button aria-pressed="false" data-filter="Organize">Organize <span>7</span></button><button aria-pressed="false" data-filter="Optimize">Optimize <span>2</span></button><button aria-pressed="false" data-filter="Convert">Convert <span>4</span></button><button aria-pressed="false" data-filter="Edit">Edit <span>9</span></button></div></div><div class="directory-results"><div id="grid" class="grid"></div><p id="empty" hidden><span>No tools match that. Try different words, or another filter.</span><button id="clear-search" type="button">Clear search</button></p></div></section>
+<section id="how" class="process"><div class="process-title"><h2>Three moves.<br>Job done.</h2></div><div><b>Pick</b><p>Choose a tool and add your files.</p></div><div><b>Make</b><p>Adjust the settings. Make it yours.</p></div><div><b>Keep</b><p>Download your result and carry on.</p></div></section>
+</main><footer class="app-footer"><a class="brand" href="./">paperwork<span>_</span></a><span>Small tools. Big difference.</span><span>Runs locally</span></footer>
 <dialog id="workspace" aria-labelledby="toolTitle">
 <div class="workspace-shell">
   <div class="workspace-top">
-    <button id="close" aria-label="Close workspace">← All tools</button>
-    <div class="workspace-title"><span class="eyebrow">Paperwork</span><h2 id="toolTitle"></h2></div>
-    <span class="workspace-private">◈ Files stay on your device</span>
+    <button id="close" type="button">← All tools</button>
+    <div class="workspace-title"><h2 id="toolTitle"></h2></div>
+    <span class="workspace-private">Files stay on your device</span>
   </div>
   <div class="workspace-body">
     <nav id="workspace-tools" aria-label="PDF tools"></nav>
     <div class="workspace-content">
       <section id="document-stage" aria-label="Document workspace">
         <div class="stage-heading">
-        <span class="eyebrow">Canvas</span>
           <div id="stage-toolbar" class="stage-toolbar" hidden>
             <div class="toolbar-group" role="group" aria-label="Zoom controls">
-              <span class="toolbar-label">VIEW:</span>
+              <span class="toolbar-label">View</span>
               <button id="zoom-out" type="button" aria-label="Zoom out" title="Zoom out">−</button>
               <span id="zoom-level">100%</span>
               <button id="zoom-in" type="button" aria-label="Zoom in" title="Zoom in">+</button>
             </div>
             <div id="batch-select-actions" class="toolbar-group" role="group" aria-label="Batch page selection" hidden>
-              <span class="toolbar-label">SELECT:</span>
+              <span class="toolbar-label">Select</span>
               <button id="btn-select-all" type="button">All</button>
               <button id="btn-select-invert" type="button">Invert</button>
               <button id="btn-select-clear" type="button">Clear</button>
@@ -47,13 +45,13 @@
           <span id="workspace-file-count">No files yet</span>
         </div>
 
-        <div id="workspace-empty"><span class="empty-document" aria-hidden="true">↥</span><h3>Your document goes here.</h3><p>Add files to begin. Your pages and results appear here.</p><span>SELECT → CONFIGURE → DOWNLOAD</span></div>
+        <div id="workspace-empty"><span class="empty-document" aria-hidden="true">↥</span><h3>Your document goes here.</h3><p>Add files to begin. Your pages and results appear here.</p></div>
         <div id="result" hidden></div>
       </section>
       <aside class="workspace-settings" aria-label="Tool settings">
-        <span class="eyebrow">01 / FILES & SETTINGS</span><p id="toolDesc"></p>
-        <label id="dropzone" class="dropzone"><span class="upload-icon">↑</span><strong>Add your files</strong><span>Drop here or click to choose</span><span>Up to 50 MB each</span><input id="files" type="file" accept="application/pdf" class="visually-hidden" multiple></label>
-        <div class="queue-label">Selected files</div><div id="filelist"></div><div id="settings"></div><p class="safe">◈ Processed locally. No uploads.</p>
+        <p id="toolDesc"></p>
+        <label id="dropzone" class="dropzone"><span class="upload-icon" aria-hidden="true">↑</span><strong>Add your files</strong><span>Drop here or click to choose</span><span>Up to 50 MB each</span><input id="files" type="file" accept="application/pdf" class="visually-hidden" multiple></label>
+        <div class="queue-label">Selected files</div><div id="filelist"></div><div id="settings"></div><p class="safe">Processed locally. No uploads.</p>
       </aside>
     </div>
   </div>
@@ -89,7 +87,7 @@
       <button id="close-privacy" type="button" aria-label="Close privacy dialog">×</button>
     </div>
     <div class="privacy-modal-body">
-      <p><strong>◈ Your files never leave your device.</strong></p>
+      <p><strong>Your files never leave your device.</strong></p>
       <p>All PDF processing, rendering, and previews execute entirely locally in your browser using Web Workers and local memory.</p>
       <ul class="privacy-modal-points">
         <li><span>Zero uploads</span>No server-side document processing queue</li>
@@ -109,5 +107,6 @@
   </div>
 </div>
 
+<script src="motion/motion.js" defer></script>
 <script type="module" src="app.js"></script>
 <script src="offline.js" defer></script></body></html>

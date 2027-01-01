@@ -8,11 +8,13 @@
     "predev": "node scripts/precache.mjs",
     "dev": "node scripts/serve.mjs",
     "pretest": "node scripts/precache.mjs",
-    "test": "node --test tests/unit/",
+    "test": "node --test",
     "test:browser": "node tests/browser/run.mjs"
   },
   "dependencies": {
     "fflate": "0.8.3",
+    "gsap": "3.15.1",
+    "motion": "15.0.2",
     "pdf-lib": "1.17.1",
     "pdfjs-dist": "4.10.38"
   },

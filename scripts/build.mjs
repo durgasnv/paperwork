@@ -6,4 +6,10 @@ console.log('Built Paperwork with locally bundled PDF libraries.');
 
 for(const [src,dest] of [['pdf-lib/LICENSE.md','pdf-lib.LICENSE.md'],['pdfjs-dist/LICENSE','pdfjs.LICENSE'],['fflate/LICENSE','fflate.LICENSE']])await copyFile(`node_modules/${src}`,`dist/vendor/${dest}`);
 
+// Animation libraries, served from this site like everything else: GSAP on the landing page, Motion in the app.
+await mkdir('dist/motion',{recursive:true});
+for(const name of ['gsap','ScrollTrigger','SplitText','Draggable'])await copyFile(`node_modules/gsap/dist/${name}.min.js`,`dist/motion/${name}.js`);
+await copyFile('node_modules/motion/dist/motion.js','dist/motion/motion.js');
+await copyFile('node_modules/motion/LICENSE.md','dist/motion/motion.LICENSE.md');
+
 console.log(`Offline cache lists ${await precache()} files.`);

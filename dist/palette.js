@@ -25,7 +25,7 @@ export function createPalette({input,list,base='app.html',onPick,limit=4,idle=[]
   const q=input.value.trim();
   let html=results.map((r,i)=>`<a class="result" role="option" id="${idPrefix}-${i}" data-index="${i}" href="${esc(toolHref(r,base))}" aria-selected="${i===index}"><span class="badge">${i===index?'↵':esc(r.key)}</span><span class="label">${esc(r.name)}${r.hint?` <span class="hint">· ${esc(r.hint)}</span>`:''}<small>${esc(r.desc)}</small></span><span class="meta">${esc(r.group)}</span></a>`).join('');
   if(q&&!results.length)html=`<div class="palette-empty" role="status">No tool for “${esc(q)}” yet. Try words like <em>merge</em>, <em>smaller</em>, <em>rotate</em> or <em>photos to pdf</em>.</div>`;
-  html+=extra.map(x=>`<a class="result" href="${esc(x.href)}"><span class="badge"></span><span class="label">${esc(x.label)}</span><span class="meta">${esc(x.meta||'')}</span></a>`).join('');
+  html+=extra.map(x=>`<a class="result" role="option" aria-selected="false" href="${esc(x.href)}"><span class="badge"></span><span class="label">${esc(x.label)}</span><span class="meta">${esc(x.meta||'')}</span></a>`).join('');
   list.innerHTML=html;
   input.setAttribute('aria-activedescendant',results.length?`${idPrefix}-${index}`:'');
   list.dispatchEvent(new CustomEvent('palette:render',{detail:{results,query:q}}));

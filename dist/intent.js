@@ -21,7 +21,7 @@ export const TOOL_INDEX = [
  {id:'watermark',name:'Watermark PDF',group:'watermark',key:'W',desc:'Text or image, on every page.',
   words:['watermark','stamp','logo','confidential','draft','brand','overlay','mark','copyright','sample']},
  {id:'numbers',name:'Page numbers',group:'watermark',key:'N',desc:'Page numbers, placed where you want.',
-  words:['number','numbers','numbering','paginate','pagination','page count','footer','label pages']},
+  words:['number','numbers','numbering','paginate','pagination','page count','label pages']},
  {id:'rotate',name:'Rotate PDF',group:'watermark',key:'R',desc:'Get pages the right way up.',
   words:['rotate','turn','flip','upside','sideways','landscape','portrait','orientation','right way','90','180','270','degrees','clockwise','tilted']},
  {id:'sheets',name:'Pages per sheet',group:'organize',key:'P',desc:'Fit several pages onto each sheet.',
@@ -33,7 +33,19 @@ export const TOOL_INDEX = [
  {id:'crop',name:'Crop PDF',group:'edit',key:'X',desc:'Trim the margins off pages.',
   words:['crop','trim','margin','margins','cut off','edges','white space','whitespace','too much space','edge']},
  {id:'metadata',name:'PDF properties',group:'edit',key:'A',desc:'Edit title and author, or strip them.',
-  words:['metadata','properties','title','author','info','document info','privacy','private','strip','hidden data','producer','keywords','anonymous','anonymise','anonymize']}
+  words:['metadata','properties','title','author','info','document info','privacy','private','strip','hidden data','producer','keywords','anonymous','anonymise','anonymize']},
+ {id:'redact',name:'Redact PDF',group:'edit',key:'B',desc:'Black out private details for good.',
+  words:['redact','redaction','black out','blackout','block out','censor','hide','conceal','cover up','sensitive','private details','personal details','personal information']},
+ {id:'addtext',name:'Add text',group:'edit',key:'T',desc:'Click a page and type on it.',
+  words:['add text','add some text','insert text','type','typewriter','write','text box','textbox','annotate','add words','add a note']},
+ {id:'headers',name:'Header & footer',group:'edit',key:'H',desc:'A title, date or file name on every page.',
+  words:['header','headers','footer','footers','running title','letterhead','add the date','add date','file name']},
+ {id:'totext',name:'PDF to text',group:'images',key:'V',desc:'Copy the words out of a PDF.',
+  words:['to text','as text','extract text','extract the text','copy text','copy the text','get the text','text from','text out','plain text','txt']},
+ {id:'grayscale',name:'Grayscale PDF',group:'images',key:'Y',desc:'Turn color pages gray.',
+  words:['grayscale','greyscale','gray','grey','black and white','monochrome','bw','color','colour','colors','colours','save ink']},
+ {id:'resize',name:'Resize pages',group:'organize',key:'Z',desc:'Make every page A4, Letter or another size.',
+  words:['resize','page size','paper size','same size','a4','a3','a5','letter','legal','scale pages']}
 ];
 
 const STOP=new Set(['a','an','the','my','me','i','this','these','that','those','it','its','please','want','need','can','you','how','do','to','of','and','or','for','with','in','on','into','from','some','all','file','files','pdf','pdfs','document','documents','doc','docs','page','pages','make','get','help','would','like','is','be','so','up','than','way','one']);
@@ -105,6 +117,7 @@ export function matchTools(text,{limit=12}={}){
   if(tool.id==='metadata'&&/\bmeta ?data\b|\bproperties\b|\bhidden data\b/.test(q))score+=4;
   if(tool.id==='organize'&&/\b(add|insert)( an?)? blank\b|\binterleave\b|\bduplex\b|\b(double|two)[ -]?sided\b|\breverse\b/.test(q))score+=4;
   if(tool.id==='forms'&&/\bform\b/.test(q))score+=2;
+  if(tool.id==='resize'&&/\b(a[345]|letter|legal)\b/.test(q)&&/\b(pages?|size)\b/.test(q))score+=4;
   return {...tool,score,hint:hintFor(tool,params),params};
  }).filter(r=>r.score>0).sort((a,b)=>b.score-a.score);
  return results.slice(0,limit);

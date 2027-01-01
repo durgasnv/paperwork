@@ -32,7 +32,7 @@ try{
  await page.locator('#close').click();
  // Long documents say how many thumbnails have been drawn so far.
  await page.goto('http://localhost:5173/app.html?tool=organize');await page.locator('#files').setInputFiles(pdf('long.pdf',await make(60)));
- await page.locator('.render-progress',{hasText:/of 60 page previews drawn/}).waitFor();
+ await page.locator('.render-progress',{hasText:/^[1-9]\d* of 60 page previews drawn/}).waitFor();
  await page.locator('#close').click();
  await page.goto('http://localhost:5173/app.html?tool=organize');
  await page.locator('#files').setInputFiles(pdf('keep.pdf',three));

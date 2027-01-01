@@ -1,8 +1,11 @@
+import {flip} from './flip.js';
 import {createHistory} from './history.js';
 import {readSheetOptions} from './sheet-controls.js';
 import {sheetLayout} from './sheets.js';
 import {parsePages,numberOptions,pageLabels,watermarkOptions} from './engine.js';
 import {MM,reverseOrder,interleaveHalves} from './pdf-edit.js';
+import {headerOptions,headerStamps,resizeOptions,resizeTarget} from './page-tools.js';
+import {createMarks} from './page-marks.js';
 
 // Helvetica as measured by pdf-lib: heightAtSize(1) is .925, of which .718 sits above the baseline.
 const HELVETICA={ascent:.718,height:.925},STACK='Helvetica, Arial, "Liberation Sans", sans-serif';
@@ -24,9 +27,21 @@ export function placeStamp(el,canvas,stamp){
  el.hidden=false;el.textContent=stamp.text;
  Object.assign(el.style,{left:`${canvas.offsetLeft+box.x*k}px`,top:`${canvas.offsetTop+(h-box.y-box.ascent)*k}px`,fontSize:`${box.size*k}px`,lineHeight:`${box.height*k}px`,height:`${box.height*k}px`,color:stamp.color,opacity:String(stamp.opacity)});
 }
+// A page can carry more than one stamp (a header and a footer), each in its own overlay.
+export function placeStamps(host,canvas,stamps){
+ const list=[].concat(stamps??[]),overlays=[...host.querySelectorAll('.watermark-overlay')];
+ while(overlays.length<list.length){const extra=overlays[0].cloneNode();host.append(extra);overlays.push(extra);}
+ overlays.forEach((overlay,index)=>placeStamp(overlay,canvas,list[index]));
+}
+export function readHeaderSettings(){
+ const value=id=>document.querySelector(id).value;
+ return {header:value('#headerText'),footer:value('#footerText'),headerAlign:value('#headerAlign'),footerAlign:value('#footerAlign'),size:value('#headerSize'),skipFirst:document.querySelector('#headerSkipFirst').checked};
+}
+export const readResizeSettings=()=>({paper:document.querySelector('#resizePaper').value,orientation:document.querySelector('#resizeOrientation').value,margin:document.querySelector('#resizeMargin').value});
 // What the current settings would stamp on each page, or null where nothing is drawn.
-export function readStamps(count){
+export function readStamps(count,fileName=''){
  const $=s=>document.querySelector(s);
+ if($('#headerText')){try{return headerStamps(count,headerOptions(readHeaderSettings()),{file:fileName.replace(/\.[^.]+$/,''),date:signDate()});}catch{return Array(count).fill(null);}}
  if($('#numberFormat')){
   try{const settings=numberOptions({position:$('#numberPosition').value,format:$('#numberFormat').value,start:$('#numberStart').value,size:$('#numberSize').value,skipFirst:$('#numberSkipFirst').checked});
    return pageLabels(count,settings).map(text=>text&&{text,size:settings.size,position:settings.position,color:'#333333',opacity:1});}
@@ -52,6 +67,12 @@ const signDate=()=>new Date().toLocaleDateString('en-GB',{day:'numeric',month:'s
 export {signDate};
 
 // Page state is kept separate from rendered thumbnails and exported PDF bytes.
+// Modes that do not pick pages through the page-range field.
+const NO_SELECTION=['organize','preview','sheets','sign','crop','redact','addtext'];
+// Modes that need a big page to work on.
+const MARKED=['redact','addtext'],LARGE=[...MARKED,'crop'];
+const isCropped=margins=>Object.values(margins).some(value=>value>0);
+
 export function createPagePreview({root, getLibraries, onChange, onError}) {
   let sheetCells,plan;
   const history=createHistory();
@@ -59,6 +80,7 @@ export function createPagePreview({root, getLibraries, onChange, onError}) {
   // Sign mode: one signature image, placed at most once per page (fractions of the visible page, top left).
   let signature=null,placements=new Map(),blankId=0;
   let queue=Promise.resolve();
+  const marks=createMarks({onChange:()=>onChange()});
   const grid=document.createElement('div');
   const status=document.createElement('p');
   status.setAttribute('role','status');
@@ -69,7 +91,7 @@ export function createPagePreview({root, getLibraries, onChange, onError}) {
     observer?.disconnect();
     documentTask?.destroy().catch(()=>{});
     documentTask=doc=null;
-    history.reset([]);state=[];source=null;loading=false;queue=Promise.resolve();lastClickedIndex=null;placements=new Map();
+    history.reset([]);state=[];source=null;loading=false;queue=Promise.resolve();lastClickedIndex=null;placements=new Map();marks.reset();
     const toolbar=document.querySelector('#stage-toolbar');
     if(toolbar)toolbar.hidden=true;
     if(lightbox?.open)lightbox.dialog.close();
@@ -88,7 +110,7 @@ export function createPagePreview({root, getLibraries, onChange, onError}) {
   function selected(){return new Set(selection().indices);}
 
   function syncSelection(){
-    if(['organize','preview','sheets','sign','crop'].includes(mode)||!doc)return;
+    if(NO_SELECTION.includes(mode)||!doc)return;
     const {indices,error}=selection(),set=new Set(indices);
     grid.querySelectorAll('.page-select').forEach(button=>{
       const checked=set.has(Number(button.dataset.index));
@@ -124,11 +146,10 @@ export function createPagePreview({root, getLibraries, onChange, onError}) {
 
   // Stamps (watermark text, page numbers) are drawn with the export's own geometry, pinned to each page canvas.
   function updateWatermark(){
-    const tiles=[...grid.querySelectorAll('.page-tile')],stamps=mode==='preview'?readStamps(doc?.numPages||0):[];
+    const tiles=[...grid.querySelectorAll('.page-tile')],stamps=mode==='preview'?readStamps(doc?.numPages||0,source?.name):[];
     for(const tile of tiles){
-      const el=tile.querySelector('.watermark-overlay'),canvas=tile.querySelector('canvas');if(!el)continue;
-      placeStamp(el,canvas,stamps[Number(tile.dataset.index)]);
-      placeOverlays(tile);
+      placeStamps(tile.querySelector('.page-image'),tile.querySelector('canvas'),stamps[Number(tile.dataset.index)]);
+      placeOverlays(tile);showNewSize(tile);
     }
     if(lightbox?.open)lightbox.refreshStamp();
   }
@@ -146,15 +167,24 @@ export function createPagePreview({root, getLibraries, onChange, onError}) {
     if(next<0||next>=state.length)return;
     [state[position],state[next]]=[state[next],state[position]];
     render();change();
-    grid.querySelector(`[data-index="${index}"] button`)?.focus();
+    refocus(index,offset<0?0:1);announce(`Page ${index<0?'(blank)':index+1} is now ${next+1} of ${state.length}.`);
   }
 
-  function button(text,label,action){const b=document.createElement('button');b.type='button';b.textContent=text;b.setAttribute('aria-label',label);b.onclick=action;return b;}
+  // The grid is rebuilt after every edit. Put focus back on the button that was used, so it can be pressed again.
+  function refocus(index,slot){
+    const buttons=grid.querySelectorAll(`[data-index="${index}"] .page-actions button`);
+    (buttons[slot]?.disabled?buttons[1-slot]:buttons[slot])?.focus();
+  }
+  const live=document.createElement('p');live.className='visually-hidden';live.setAttribute('role','status');
+  function announce(text){if(!live.isConnected)root.after(live);live.textContent=text;}
+
+  function button(text,label,action){const b=document.createElement('button');b.type='button';b.textContent=text;b.setAttribute('aria-label',label);if(text.length===1)b.title=label;b.onclick=action;return b;}
 
   // Long documents draw thumbnails as they scroll into view; say how far that has got.
   let drawn=0;const progress=document.createElement('span');progress.className='render-progress';progress.setAttribute('aria-hidden','true');
   function showProgress(){const total=state.length;progress.textContent=mode!=='sheets'&&total>24&&drawn<total?`${drawn} of ${total} page previews drawn. More appear as you scroll.`:'';if(progress.textContent&&!progress.isConnected)status.append(progress);}
   function render(){
+    const play=flip(grid,'.page-tile',tile=>tile.dataset.index);
     observer?.disconnect();grid.replaceChildren();drawn=0;
     const current=version;
     root.dataset.mode=mode;
@@ -178,12 +208,12 @@ export function createPagePreview({root, getLibraries, onChange, onError}) {
             if(current!==version||!tile.isConnected)return;
             // Sharp at any zoom: size the backing store for the displayed size times the screen's pixel ratio.
             const rotation=(page.rotate+p.rotation)%360,view=page.getViewport({scale:1,rotation});
-            const ratio=Math.min(devicePixelRatio||1,2),cssLong=190*zoom(),scale=Math.min(4,cssLong*ratio/Math.max(view.width,view.height));
+            const large=LARGE.includes(mode),ratio=Math.min(devicePixelRatio||1,large?1.5:2),cssLong=(large?620:190)*zoom(),scale=Math.min(4,cssLong*ratio/Math.max(view.width,view.height));
             const sized=page.getViewport({scale,rotation});
-            const drawn=document.createElement('canvas');drawn.width=Math.ceil(sized.width);drawn.height=Math.ceil(sized.height);
-            await page.render({canvasContext:drawn.getContext('2d'),viewport:sized,background:'white'}).promise;
+            const buffer=document.createElement('canvas');buffer.width=Math.ceil(sized.width);buffer.height=Math.ceil(sized.height);
+            await page.render({canvasContext:buffer.getContext('2d'),viewport:sized,background:'white'}).promise;
             if(current!==version||!tile.isConnected)return;
-            canvas.width=drawn.width;canvas.height=drawn.height;canvas.getContext('2d').drawImage(drawn,0,0);drawn.width=drawn.height=0;
+            canvas.width=buffer.width;canvas.height=buffer.height;canvas.getContext('2d').drawImage(buffer,0,0);buffer.width=buffer.height=0;
             canvas.style.width=`${sized.width/ratio}px`;canvas.style.height=`${sized.height/ratio}px`;
             canvas.dataset.w=String(view.width);canvas.dataset.h=String(view.height);
             preview.classList.remove('loading-shimmer');
@@ -207,7 +237,7 @@ export function createPagePreview({root, getLibraries, onChange, onError}) {
       watermarkOverlay.setAttribute('aria-hidden','true');
       preview.append(watermarkOverlay);
 
-      if(!['organize','preview','sheets','sign','crop'].includes(mode)){
+      if(!NO_SELECTION.includes(mode)){
         const badge=document.createElement('span');badge.className='selection-badge';badge.setAttribute('aria-hidden','true');preview.append(badge);
       }
       if(mode!=='sheets'){
@@ -216,7 +246,7 @@ export function createPagePreview({root, getLibraries, onChange, onError}) {
         enlarge.onclick=e=>{e.stopPropagation();openLightbox(state.indexOf(p));};preview.append(enlarge);
         if(p.blank)enlarge.hidden=true;
         // In sign and crop modes a click or drag edits the page, so only the button opens the large view.
-        if(!['sign','crop'].includes(mode))preview.ondblclick=e=>{e.preventDefault();openLightbox(state.indexOf(p));};
+        if(!['sign','crop',...LARGE].includes(mode))preview.ondblclick=e=>{e.preventDefault();openLightbox(state.indexOf(p));};
       }
       tile.append(preview);
 
@@ -227,7 +257,7 @@ export function createPagePreview({root, getLibraries, onChange, onError}) {
         const actions=document.createElement('div');actions.className='page-actions';
         const left=button('←',`Move ${name} earlier`,()=>move(p.index,-1));left.disabled=position===0;
         const right=button('→',`Move ${name} later`,()=>move(p.index,1));right.disabled=position===state.length-1;
-        actions.append(left,right,button('↻',`Rotate ${name}`,()=>{p.rotation=(p.rotation+90)%360;render();change();}),button('×',`Remove ${name}`,()=>{state=state.filter(q=>q!==p);render();change();}));tile.append(actions);
+        actions.append(left,right,button('↻',`Rotate ${name}`,()=>{p.rotation=(p.rotation+90)%360;render();change();refocus(p.index,2);announce(`${name} turned to ${p.rotation} degrees.`);}),button('×',`Remove ${name}`,()=>{const at=state.indexOf(p);state=state.filter(q=>q!==p);render();change();const near=state[Math.min(at,state.length-1)];if(near)refocus(near.index,3);announce(`${name} removed. ${state.length} left.`);}));tile.append(actions);
         tile.draggable=true;
         tile.ondragstart=e=>{dragIndex=p.index;e.dataTransfer.setData('text/plain',String(p.index));e.dataTransfer.effectAllowed='move';tile.classList.add('dragging');};
         tile.ondragend=()=>{dragIndex=undefined;tile.classList.remove('dragging');tile.classList.remove('drop-left','drop-right');};
@@ -249,8 +279,9 @@ export function createPagePreview({root, getLibraries, onChange, onError}) {
           if(from<0)return;
           const [entry]=state.splice(from,1);state.splice(to,0,entry);dragIndex=undefined;render();change();
         };
-      }else if(mode==='preview'||mode==='sheets'||mode==='sign'||mode==='crop'){
+      }else if(mode==='preview'||mode==='sheets'||mode==='sign'||mode==='crop'||LARGE.includes(mode)){
         const label=document.createElement('strong');label.textContent=`Page ${p.index+1}`;tile.append(label);
+        if(MARKED.includes(mode))marks.attach(tile);
         if(mode==='sign'){preview.style.cursor='crosshair';preview.onclick=e=>placeSignature(tile,e);}
         if(mode==='crop'){preview.style.cursor='crosshair';tile.onpointerdown=e=>cropDrag(tile,e);}
       }else{
@@ -284,13 +315,14 @@ export function createPagePreview({root, getLibraries, onChange, onError}) {
     }
     // Empty slots on the last sheet print blank; show them as outlines, not as missing space.
     if(mode==='sheets'&&state.length%plan.count){for(let i=state.length%plan.count;i<plan.count;i++){const slot=document.createElement('div');slot.className='sheet-slot';slot.setAttribute('aria-hidden','true');sheetCells.append(slot);}}
-    grid.classList.toggle('is-compact',mode!=='sheets'&&state.length>50);
+    grid.classList.toggle('is-compact',mode!=='sheets'&&!LARGE.includes(mode)&&state.length>50);
     const blanks=state.filter(p=>p.blank).length;
-    status.textContent=mode==='sign'?signStatus():mode==='crop'?`${doc.numPages} page${doc.numPages===1?'':'s'}. Drag a box on a page to keep that area, or type the margins. The dimmed part is hidden.`:mode==='sheets'?`${Math.ceil(doc.numPages/plan.count)} ${plan.orientation.toLowerCase()} sheet(s) · ${plan.count} pages per sheet · ${plan.columns} columns × ${plan.rows} rows. Last sheet keeps unused space blank.`:mode==='preview'?`${doc.numPages} page${doc.numPages===1?'':'s'}. Original document preview; settings apply to the downloaded PDF.`:mode==='organize'?`${state.length-blanks} of ${doc.numPages} pages kept${blanks?` · ${blanks} blank page${blanks===1?'':'s'} added`:''}. Drag pages or use the arrow buttons. Remove and rotate individual pages below.`:`${doc.numPages} page${doc.numPages===1?'':'s'}. Click thumbnails to ${mode==='remove'?'mark pages for removal':'select pages'} or enter ranges in settings.`;
+    status.textContent=mode==='redact'?`${doc.numPages} page${doc.numPages===1?'':'s'}. Drag a box over anything you want to hide. Drag a box to move it, or its corner to resize it.`:mode==='addtext'?`${doc.numPages} page${doc.numPages===1?'':'s'}. Click where the text should go, then type it in the settings. Drag text to move it.`:mode==='sign'?signStatus():mode==='crop'?`${doc.numPages} page${doc.numPages===1?'':'s'}. Drag the edges or corners to choose what to keep. Drag inside the box to move it.`:mode==='sheets'?`${Math.ceil(doc.numPages/plan.count)} ${plan.orientation.toLowerCase()} sheet(s) · ${plan.count} pages per sheet · ${plan.columns} columns × ${plan.rows} rows. Last sheet keeps unused space blank.`:mode==='preview'?`${doc.numPages} page${doc.numPages===1?'':'s'}. Original document preview; settings apply to the downloaded PDF.`:mode==='organize'?`${state.length-blanks} of ${doc.numPages} pages kept${blanks?` · ${blanks} blank page${blanks===1?'':'s'} added`:''}. Drag pages or use the arrow buttons. Remove and rotate individual pages below.`:`${doc.numPages} page${doc.numPages===1?'':'s'}. Click thumbnails to ${mode==='remove'?'mark pages for removal':'select pages'} or enter ranges in settings.`;
     if(!state.length)status.textContent='No pages kept. Reset pages to start again.';
     showProgress();
     syncSelection();
     updateWatermark();updateHistoryButtons();
+    if(mode==='organize')play();
   }
   // Larger view of one page, with the same stamp preview, stepping through pages in their current order.
   let lightbox;
@@ -327,7 +359,7 @@ export function createPagePreview({root, getLibraries, onChange, onError}) {
           lightbox.refreshStamp();
         }catch(error){if(mine===token&&error?.name!=='RenderingCancelledException')title.textContent='This page could not be shown.';}
       }
-      lightbox={dialog,show,position:0,get open(){return dialog.open;},refreshStamp(){const p=state[lightbox.position];placeStamp(stamp,canvas,mode==='preview'&&p?readStamps(doc?.numPages||0)[p.index]:null);}};
+      lightbox={dialog,show,position:0,get open(){return dialog.open;},refreshStamp(){const p=state[lightbox.position];placeStamps(stage,canvas,mode==='preview'&&p?readStamps(doc?.numPages||0,source?.name)[p.index]:null);}};
     }
     lightbox.dialog.showModal();lightbox.dialog.querySelector('[aria-label="Close page preview"]').focus();lightbox.show(position);
   }
@@ -341,6 +373,7 @@ export function createPagePreview({root, getLibraries, onChange, onError}) {
   }
   function placeOverlays(tile){
     const canvas=tile.querySelector('canvas'),index=Number(tile.dataset.index);if(!canvas)return;
+    if(MARKED.includes(mode)){marks.layout(tile);return;}
     const ready=Number(canvas.dataset.w)&&canvas.offsetWidth>1;
     if(mode==='sign'){
       let mark=tile.querySelector('.sign-mark');const place=placements.get(index);
@@ -368,26 +401,47 @@ export function createPagePreview({root, getLibraries, onChange, onError}) {
     if(mode==='crop'){
       let box=tile.querySelector('.crop-box');const m=ready&&readCrop(index,doc?.numPages||0);
       if(!m){box?.remove();return;}
-      if(!box){box=document.createElement('div');box.className='crop-box';box.setAttribute('aria-hidden','true');tile.querySelector('.page-image').append(box);}
+      if(!box){box=document.createElement('div');box.className='crop-box';box.setAttribute('aria-hidden','true');for(const edge of ['t','r','b','l','tl','tr','br','bl']){const handle=document.createElement('span');handle.className='crop-handle';handle.dataset.edge=edge;box.append(handle);}tile.querySelector('.page-image').append(box);}
+      box.classList.toggle('is-cropped',isCropped(m));
       const k=canvas.offsetWidth/Number(canvas.dataset.w);
       Object.assign(box.style,{left:`${canvas.offsetLeft+m.left*k}px`,top:`${canvas.offsetTop+m.top*k}px`,width:`${Math.max(0,canvas.offsetWidth-(m.left+m.right)*k)}px`,height:`${Math.max(0,canvas.offsetHeight-(m.top+m.bottom)*k)}px`});
     }
   }
-  // Crop: drag a rectangle on a page to set the four margins (shown in millimetres).
+  // Crop: pull an edge or corner, drag the box to move it, or draw a new one. The margin fields hold the result.
   function cropDrag(tile,e){
     const canvas=tile.querySelector('canvas'),w=Number(canvas.dataset.w),h=Number(canvas.dataset.h);if(!w||e.button!==0)return;
-    const box=canvas.getBoundingClientRect(),fx=x=>clamp((x-box.left)/box.width,0,1),fy=y=>clamp((y-box.top)/box.height,0,1);
-    const x0=fx(e.clientX),y0=fy(e.clientY);if(e.clientX<box.left||e.clientX>box.right||e.clientY<box.top||e.clientY>box.bottom)return;
+    const page=canvas.getBoundingClientRect(),at=p=>({x:clamp((p.clientX-page.left)/page.width,0,1),y:clamp((p.clientY-page.top)/page.height,0,1)});
+    if(e.clientX<page.left||e.clientX>page.right||e.clientY<page.top||e.clientY>page.bottom)return;
+    const from=at(e),margins=readCrop(Number(tile.dataset.index),doc?.numPages||0),edge=e.target.dataset?.edge||'';
+    const start=margins&&{left:margins.left/w,top:margins.top/h,right:1-margins.right/w,bottom:1-margins.bottom/h};
+    const moving=!edge&&start&&isCropped(margins)&&from.x>start.left&&from.x<start.right&&from.y>start.top&&from.y<start.bottom;
+    // The export needs at least half an inch of page left, so the box stops just above that.
+    const minW=Math.min(1,40/w),minH=Math.min(1,40/h),before=JSON.stringify(margins);
     e.preventDefault();tile.setPointerCapture(e.pointerId);
-    const set=(x1,y1,commit)=>{
-      const left=Math.min(x0,x1),right=Math.max(x0,x1),top=Math.min(y0,y1),bottom=Math.max(y0,y1);
-      if(right-left<.04||bottom-top<.04)return;
-      const mm=v=>String(Math.round(v/MM*10)/10),$=s=>document.querySelector(s);
-      $('#cropTop').value=mm(top*h);$('#cropBottom').value=mm((1-bottom)*h);$('#cropLeft').value=mm(left*w);$('#cropRight').value=mm((1-right)*w);
-      if(commit)$('#cropTop').dispatchEvent(new Event('change',{bubbles:true}));else updateWatermark();
+    const boxAt=({x,y})=>{
+      const dx=x-from.x,dy=y-from.y;
+      if(edge){
+        const box={...start};
+        if(edge.includes('l'))box.left=clamp(start.left+dx,0,start.right-minW);
+        if(edge.includes('r'))box.right=clamp(start.right+dx,start.left+minW,1);
+        if(edge.includes('t'))box.top=clamp(start.top+dy,0,start.bottom-minH);
+        if(edge.includes('b'))box.bottom=clamp(start.bottom+dy,start.top+minH,1);
+        return box;
+      }
+      if(moving){const mx=clamp(dx,-start.left,1-start.right),my=clamp(dy,-start.top,1-start.bottom);return {left:start.left+mx,right:start.right+mx,top:start.top+my,bottom:start.bottom+my};}
+      const box={left:Math.min(from.x,x),right:Math.max(from.x,x),top:Math.min(from.y,y),bottom:Math.max(from.y,y)};
+      return box.right-box.left<minW||box.bottom-box.top<minH?null:box;
     };
-    tile.onpointermove=m=>set(fx(m.clientX),fy(m.clientY),false);
-    tile.onpointerup=u=>{tile.onpointermove=tile.onpointerup=null;set(fx(u.clientX),fy(u.clientY),true);};
+    const mm=v=>String(Math.round(v/MM*10)/10),$=s=>document.querySelector(s);
+    tile.onpointermove=m=>{
+      const box=boxAt(at(m));if(!box)return;
+      $('#cropTop').value=mm(box.top*h);$('#cropBottom').value=mm((1-box.bottom)*h);$('#cropLeft').value=mm(box.left*w);$('#cropRight').value=mm((1-box.right)*w);
+      updateWatermark();
+    };
+    tile.onpointerup=tile.onpointercancel=()=>{
+      tile.onpointermove=tile.onpointerup=tile.onpointercancel=null;
+      if(JSON.stringify(readCrop(Number(tile.dataset.index),doc?.numPages||0))!==before||!margins)$('#cropTop').dispatchEvent(new Event('change',{bubbles:true}));
+    };
   }
   function signStatus(){return signature?`${doc.numPages} page${doc.numPages===1?'':'s'}. Click a page to place your signature, drag it to move it, or × to remove it.`:`${doc.numPages} page${doc.numPages===1?'':'s'}. Make your signature in the settings, then click a page to place it.`;}
   function placeSignature(tile,e){
@@ -402,9 +456,14 @@ export function createPagePreview({root, getLibraries, onChange, onError}) {
 
   function zoom(){return Number(getComputedStyle(document.querySelector('#document-stage')||document.body).getPropertyValue('--page-zoom'))||1;}
   function placeTile(tile){
-    const el=tile.querySelector('.watermark-overlay');if(!el)return;
-    placeStamp(el,tile.querySelector('canvas'),mode==='preview'?readStamps(doc?.numPages||0)[Number(tile.dataset.index)]:null);
-    placeOverlays(tile);
+    placeStamps(tile.querySelector('.page-image'),tile.querySelector('canvas'),mode==='preview'?readStamps(doc?.numPages||0,source?.name)[Number(tile.dataset.index)]:null);
+    placeOverlays(tile);showNewSize(tile);
+  }
+  // Resize pages: say what each page is now and what it becomes.
+  function showNewSize(tile){
+    const canvas=tile.querySelector('canvas'),w=Number(canvas.dataset.w),h=Number(canvas.dataset.h);if(!w||!document.querySelector('#resizePaper'))return;
+    const mm=(a,b)=>`${Math.round(a/MM)} × ${Math.round(b/MM)}`,label=tile.querySelector('strong');
+    try{const next=resizeTarget(w,h,resizeOptions(readResizeSettings()));label.textContent=`Page ${Number(tile.dataset.index)+1}: ${mm(w,h)} → ${mm(next.width,next.height)} mm`;}catch{label.textContent=`Page ${Number(tile.dataset.index)+1}: ${mm(w,h)} mm`;}
   }
 
   function selectAllPages(){
@@ -433,8 +492,8 @@ export function createPagePreview({root, getLibraries, onChange, onError}) {
   }
 
   async function load(file,tool){
-    reset();if(!file||!['organize','split','extract','remove','watermark','rotate','numbers','jpg','sheets','sign','crop','forms','metadata'].includes(tool))return;
-    source=file;mode=['watermark','rotate','numbers','jpg','forms','metadata'].includes(tool)?'preview':tool;loading=true;root.hidden=false;status.textContent='Reading PDF pages…';root.append(status);onChange();const current=version;let locked=false;
+    reset();if(!file||!['organize','split','extract','remove','watermark','rotate','numbers','jpg','sheets','sign','crop','forms','metadata','redact','addtext','headers','grayscale','totext','resize'].includes(tool))return;
+    source=file;mode=['watermark','rotate','numbers','jpg','forms','metadata','headers','grayscale','totext','resize'].includes(tool)?'preview':tool;root.dataset.tool=tool;marks.reset(mode);loading=true;root.hidden=false;status.textContent='Reading PDF pages…';root.append(status);onChange();const current=version;let locked=false;
     try{
       const {pdfjs}=await getLibraries();const data=new Uint8Array(await file.arrayBuffer());if(current!==version)return;
       const task=pdfjs.getDocument({data});documentTask=task;
@@ -442,7 +501,7 @@ export function createPagePreview({root, getLibraries, onChange, onError}) {
       task.onPassword=()=>{locked=true;task.destroy().catch(()=>{});};
       const loaded=await task.promise;if(current!==version){loaded.destroy().catch(()=>{});return;}doc=loaded;
       state=Array.from({length:doc.numPages},(_,index)=>({index,rotation:0}));
-      const heading=document.createElement('h3');heading.textContent=mode==='sign'?'Place your signature':mode==='crop'?'Crop pages':mode==='sheets'?'Sheet layout preview':mode==='preview'?'Original document':mode==='organize'?'Arrange your pages':'Choose pages visually';
+      const heading=document.createElement('h3');heading.textContent=mode==='redact'?'Cover what should go':mode==='addtext'?'Place your text':mode==='sign'?'Place your signature':mode==='crop'?'Crop pages':mode==='sheets'?'Sheet layout preview':mode==='preview'?'Original document':mode==='organize'?'Arrange your pages':'Choose pages visually';
       root.replaceChildren(heading,status);
       history.reset(state);
       if(mode==='organize'){
@@ -454,10 +513,10 @@ export function createPagePreview({root, getLibraries, onChange, onError}) {
         // Scan helpers: whole-document reorders and blank inserts, all undoable.
         const tools=document.createElement('div');tools.className='history-controls organize-tools';
         tools.append(
-          button('Reverse order','Reverse the page order',()=>{state=reverseOrder(state);render();change();}),
-          button('Interleave scanned sides','Interleave: first half are fronts, second half are backs scanned last to first',()=>{state=interleaveHalves(state,{backsReversed:true});render();change();}),
-          button('Add blank page','Add a blank page at the end; drag it into place',()=>{state=[...state,{index:-(++blankId),rotation:0,blank:true}];render();change();grid.lastElementChild?.scrollIntoView({block:'nearest'});}),
-          button('Reset pages','Restore original page order and rotation',()=>{state=Array.from({length:doc.numPages},(_,index)=>({index,rotation:0}));render();change();}));
+          button('Reverse order','Reverse order: Reverse the page order',()=>{state=reverseOrder(state);render();change();}),
+          button('Interleave scanned sides','Interleave scanned sides: first half are fronts, second half are backs scanned last to first',()=>{state=interleaveHalves(state,{backsReversed:true});render();change();}),
+          button('Add blank page','Add blank page: Add a blank page at the end; drag it into place',()=>{state=[...state,{index:-(++blankId),rotation:0,blank:true}];render();change();grid.lastElementChild?.scrollIntoView({block:'nearest'});}),
+          button('Reset pages','Reset pages: Restore original page order and rotation',()=>{state=Array.from({length:doc.numPages},(_,index)=>({index,rotation:0}));render();change();}));
         root.append(tools);
       }
       if(mode==='split')root.append(output);root.append(grid);
@@ -477,6 +536,7 @@ export function createPagePreview({root, getLibraries, onChange, onError}) {
     // Thumbnails re-render at the new zoom so they stay sharp; stamps follow the canvas size.
     refresh(){if(doc&&state.length)render();},
     markStale(on){if(doc)root.classList.toggle('is-stale',on);},selectAllPages,clearAllPages,invertPages,
+    syncMarks:marks.sync,get texts(){return marks.texts;},get boxes(){return marks.boxes;},
     get layout(){return state.map(p=>({...p}));},
     // A new signature only changes the overlays; rebuilding tiles would blank the pages mid-click.
     // Placements are kept while the signature is redrawn or retyped.

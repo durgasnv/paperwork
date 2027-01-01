@@ -48,13 +48,26 @@ try{
  await page.locator('#formFields',{hasText:'no fillable fields'}).waitFor();await page.locator('#close').click();
 
  // ---- Crop by dragging a box.
- await page.goto('http://localhost:5173/app.html?tool=crop');await page.locator('#files').setInputFiles(pdf('scan.pdf',await make(2)));await ready(0);
+ await page.goto('http://localhost:5173/app.html?tool=crop');await page.locator('#files').setInputFiles(pdf('scan.pdf',await make(2)));await ready(0);await ready(1);
+ assert.equal(await page.locator('#run').textContent(),'Drag an edge to crop');assert.ok(await page.locator('#run').isDisabled());
  const c=await page.locator('.page-tile[data-index="0"] canvas').boundingBox();
  await page.mouse.move(c.x+c.width*.25,c.y+c.height*.25);await page.mouse.down();await page.mouse.move(c.x+c.width*.5,c.y+c.height*.5);await page.mouse.move(c.x+c.width*.75,c.y+c.height*.75);await page.mouse.up();
  const mm=async id=>Number(await page.locator(id).inputValue());
  // 25% of 400 pt is 100 pt = 35.3 mm; 25% of 600 pt is 150 pt = 52.9 mm.
  assert.ok(Math.abs(await mm('#cropLeft')-35.3)<1.5&&Math.abs(await mm('#cropTop')-52.9)<1.5,JSON.stringify([await mm('#cropLeft'),await mm('#cropTop')]));
  assert.equal(await page.locator('.crop-box').count(),2);
+ // Adjust it by hand: pull the right edge, then a corner, then move the whole box.
+ const drag=async(x,y,dx,dy)=>{await page.mouse.move(x,y);await page.mouse.down();await page.mouse.move(x+dx/2,y+dy/2);await page.mouse.move(x+dx,y+dy);await page.mouse.up();};
+ const spot=async()=>{const b=await page.locator('.page-tile[data-index="0"] .crop-box').boundingBox();return {l:(b.x-c.x)/c.width,t:(b.y-c.y)/c.height,r:(b.x+b.width-c.x)/c.width,b:(b.y+b.height-c.y)/c.height,raw:b};};
+ const close=(got,want)=>{for(const k in want)assert.ok(Math.abs(got[k]-want[k])<.015,`${k}: ${JSON.stringify(got)} vs ${JSON.stringify(want)}`);};
+ let s=await spot();await drag(s.raw.x+s.raw.width-5,s.raw.y+s.raw.height*.3,c.width*.15,0);close(s=await spot(),{l:.25,t:.25,r:.9,b:.75});
+ await drag(s.raw.x+5,s.raw.y+5,-c.width*.15,-c.height*.1);close(s=await spot(),{l:.1,t:.15,r:.9,b:.75});
+ await drag(s.raw.x+s.raw.width/2,s.raw.y+s.raw.height/2,c.width*.5,c.height*.1);close(s=await spot(),{l:.2,t:.25,r:1,b:.85});
+ if(process.env.SHOTS)await page.screenshot({path:`${process.env.SHOTS}/crop.png`});
+ // An edge can't be pulled past the other side, and Reset brings back the full page.
+ await drag(s.raw.x+5,s.raw.y+s.raw.height*.3,c.width*.79,0);s=await spot();assert.ok(s.r-s.l>.09&&s.r-s.l<.12,JSON.stringify(s));
+ await page.locator('#cropReset').click();close(await spot(),{l:0,t:0,r:1,b:1});assert.ok(await page.locator('#run').isDisabled());
+ await drag(c.x+c.width*.25,c.y+c.height*.25,c.width*.5,c.height*.5);close(await spot(),{l:.25,t:.25,r:.75,b:.75});
  await page.locator('#cropPages').fill('1');assert.equal(await page.locator('.crop-box').count(),1);
  await page.locator('#run').click();out=await result();
  const box=out.doc.getPage(0).getCropBox();assert.ok(Math.abs(box.width-200)<6&&Math.abs(box.height-300)<6,JSON.stringify(box));

@@ -1,3 +1,4 @@
+import {flip} from './flip.js';
 import {sheetControls,readSheetOptions} from './sheet-controls.js';
 import {watermarkImage} from './image-watermark.js';
 import {createOutputPreview} from './output-preview.js';
@@ -10,7 +11,8 @@ import {createPalette,matchTools,TOOL_INDEX} from './palette.js';
 import {createFilePreview} from './file-preview.js';
 import {cropOptions,cropPdf,signPdf,readForm,fillForm,readMetadata,writeMetadata} from './pdf-edit.js';
 import {createSignPad} from './sign-pad.js';
-import {signDate} from './page-preview.js';
+import {signDate,readHeaderSettings,readResizeSettings} from './page-preview.js';
+import {redactPdf,paintBoxes,addTextPdf,headerPdf,resizePdf,textFromItems,joinPages} from './page-tools.js';
 import {renderFormFields,readFormValues,metadataControls,fillMetadata,readMetadataForm} from './edit-panels.js';
 const tools=[
  ['merge','Merge PDF','Bring your PDFs together in the order you want.','Organize','⇉','#eaf0e2','#718a50','POPULAR'],
@@ -28,7 +30,13 @@ const tools=[
  ['sign','Sign PDF','Draw, type or upload your signature, then place it.','Edit','✍','#eaf0e2','#718a50','NEW'],
  ['forms','Fill PDF form','Fill in fields, tick boxes, then lock the answers.','Edit','☑','#e5edf2','#6b91a7','NEW'],
  ['crop','Crop PDF','Trim margins off one page or all of them.','Edit','⊡','#f8e9df','#bd865d',''],
- ['metadata','PDF properties','Edit the title and author, or strip it all before sharing.','Optimize','ℹ','#eeeade','#9c9169','']
+ ['metadata','PDF properties','Edit the title and author, or strip it all before sharing.','Optimize','ℹ','#eeeade','#9c9169',''],
+ ['redact','Redact PDF','Black out private details so they are really gone.','Edit','■','#e9ebf6','#191919','NEW'],
+ ['addtext','Add text','Click anywhere on a page and type.','Edit','T','#eaf0e2','#718a50','NEW'],
+ ['headers','Header & footer','Put a title, date or file name on every page.','Edit','▭','#e5edf2','#6b91a7','NEW'],
+ ['totext','PDF to text','Copy the words out, or save them as a text file.','Convert','¶','#eee9f4','#9475b3','NEW'],
+ ['grayscale','Grayscale PDF','Turn color pages gray before you print.','Convert','◐','#eeeade','#9c9169','NEW'],
+ ['resize','Resize pages','Make every page A4, Letter or another size.','Organize','⤢','#f8e9df','#bd865d','NEW']
 ];
 const $=s=>document.querySelector(s),dialog=$('#workspace');let category='All tools',active,files=[],busy=false,urls=[];
 const outputRoot=document.createElement('section');outputRoot.id='output-preview';outputRoot.hidden=true;$('#document-stage').append(outputRoot);
@@ -53,26 +61,29 @@ function sheetSettingsError(){
 const needsAnotherFile=()=>active?.[0]==='merge'&&files.length===1;
 // Sign needs a signature and at least one place for it.
 const signMissing=()=>active?.[0]!=='sign'||!files.length?'':!signPad?.signature?'Make your signature first':!pagePreview.placements.length?'Click a page to place it':'';
+const markMissing=()=>!files.length?'':active?.[0]==='redact'&&!pagePreview.boxes.length?'Drag a box on a page first':active?.[0]==='addtext'&&!pagePreview.texts.length?'Click a page and type':active?.[0]==='crop'&&['Top','Right','Bottom','Left'].every(side=>Number($('#crop'+side).value)===0)?'Drag an edge to crop':'';
 function updateRun(){
+ if(['redact','addtext','crop'].includes(active?.[0]))$('#run').textContent=markMissing()||`${active[1]} ↗`;
  if(active?.[0]==='compress')$('#run').textContent=files.length>1?`Compress all (${files.length}) ↗`:'Compress PDF ↗';
  if(active?.[0]==='merge')$('#run').textContent=needsAnotherFile()?'Add one more PDF to merge':files.length>1?`Merge ${files.length} PDFs ↗`:'Merge PDF ↗';
  if(active?.[0]==='sign')$('#run').textContent=signMissing()||'Sign PDF ↗';
- $('#run').disabled=!files.length||needsAnotherFile()||!!signMissing()||busy||pagePreview.loading||!pagePreview.validSelection||!!sheetSettingsError()||(active?.[0]==='organize'&&!pagePreview.ready);
+ $('#run').disabled=!files.length||needsAnotherFile()||!!signMissing()||!!markMissing()||busy||pagePreview.loading||!pagePreview.validSelection||!!sheetSettingsError()||(active?.[0]==='organize'&&!pagePreview.ready);
 }
 // Changing anything after a run drops the old download; tell the user rather than letting it vanish.
 const hasResult=()=>!$('#result').hidden;
 function noteDiscardedResult(had){if(had)$('#notice').textContent='Settings changed, so the previous result was cleared. Run again for an updated file.';}
 function clearFieldErrors(){document.querySelectorAll('#settings [aria-invalid="true"]').forEach(el=>{el.removeAttribute('aria-invalid');el.removeAttribute('aria-describedby');});document.querySelectorAll('#settings .field-error').forEach(el=>el.remove());}
 // Errors from the engine name a setting; point at that field as well as the footer.
-const FIELD_ERRORS=[[/crop margins? .*check (top|right|bottom|left)/i,m=>'#crop'+m[1][0].toUpperCase()+m[1].slice(1)],[/crop leaves|at least one crop margin/i,'#cropTop'],[/Pages to crop|cropPages/,'#cropPages'],[/signature first|signature image|picture of your signature/i,'#signMode'],[/Text size/,'#watermarkSize'],[/Opacity/,'#watermarkOpacity'],[/watermark text|Latin text\. Remove unsupported characters from the watermark/i,'#text'],[/Image width/,'#watermarkWidth'],[/number format/i,'#numberFormat'],[/Start numbering/,'#numberStart'],[/Number size/,'#numberSize'],[/margins from/,'#sheetMargin'],[/target size/i,'#targetSize']];
+const FIELD_ERRORS=[[/Added text must/,'#addTextSize'],[/Added text supports/,'#addText'],[/Header size/,'#headerSize'],[/header or a footer|Headers and footers/,'#headerText'],[/resize margin/,'#resizeMargin'],[/crop margins? .*check (top|right|bottom|left)/i,m=>'#crop'+m[1][0].toUpperCase()+m[1].slice(1)],[/crop leaves|at least one crop margin/i,'#cropTop'],[/Pages to crop|cropPages/,'#cropPages'],[/signature first|signature image|picture of your signature/i,'#signMode'],[/Text size/,'#watermarkSize'],[/Opacity/,'#watermarkOpacity'],[/watermark text|Latin text\. Remove unsupported characters from the watermark/i,'#text'],[/Image width/,'#watermarkWidth'],[/number format/i,'#numberFormat'],[/Start numbering/,'#numberStart'],[/Number size/,'#numberSize'],[/margins from/,'#sheetMargin'],[/target size/i,'#targetSize']];
 function markField(message){
  const match=FIELD_ERRORS.find(([pattern])=>pattern.test(message));const field=match&&$(typeof match[1]==='function'?match[1](message.match(match[0])):match[1]);if(!field)return;
+ if(field.closest('details'))field.closest('details').open=true;
  const note=document.createElement('small');note.className='field-error';note.id=`${field.id}-error`;note.textContent=message;
  field.setAttribute('aria-invalid','true');field.setAttribute('aria-describedby',note.id);(field.closest('label')||field).after(note);
 }
 
 function settingsChanged(event){
- const had=hasResult();clearFieldErrors();
+ const had=hasResult();clearFieldErrors();pagePreview.syncMarks();
  clearResults();noteDiscardedResult(had);
  if($('#targetSize')&&$('#quality'))$('#quality').disabled=!!$('#targetSize').value.trim();
  if($('#metaStrip'))document.querySelectorAll('[id^="meta-"]').forEach(el=>{el.disabled=$('#metaStrip').checked;});
@@ -92,12 +103,14 @@ function render(){
  const matches=query?matchTools(query):null,rank=matches&&new Map(matches.map((m,i)=>[m.id,i]));
  let list=tools.filter(t=>(category==='All tools'||t[3]===category)&&(!rank||rank.has(t[0])));
  if(rank)list.sort((a,b)=>rank.get(a[0])-rank.get(b[0]));
- $('#grid').innerHTML=list.map((t,i)=>{const m=toolMeta(t[0]);return `<button class="card${rank&&i===0?' is-match':''}" data-tool="${t[0]}"><span class="card-top"><span>${t[3].toLowerCase()}${t[7]?`<span class="tag">· ${t[7].toLowerCase()}</span>`:''}</span><kbd>${m.key}</kbd></span><span class="card-body"><h3>${t[1]}</h3><p>${t[2]}</p></span></button>`;}).join('');
+ const play=flip($('#grid'),'.card',card=>card.dataset.tool);
+ $('#grid').innerHTML=list.map((t,i)=>{const m=toolMeta(t[0]);return `<button class="card${rank&&i===0?' is-match':''}" data-tool="${t[0]}" data-family="${t[3].toLowerCase()}"><span class="card-top"><span>${t[3].toLowerCase()}${t[7]?`<span class="tag">${t[7].toLowerCase()}</span>`:''}</span><kbd>${m.key}</kbd></span><span class="card-body"><h3>${t[1]}</h3><p>${t[2]}</p></span></button>`;}).join('');
  $('#empty').hidden=!!list.length;
+ play();
 }
 render();
 $('#search').addEventListener('input',render);
-document.querySelectorAll('[data-filter]').forEach(b=>b.onclick=()=>{category=b.dataset.filter;document.querySelector('.tabs .active').classList.remove('active');b.classList.add('active');render();});
+document.querySelectorAll('[data-filter]').forEach(b=>b.onclick=()=>{category=b.dataset.filter;document.querySelectorAll('[data-filter]').forEach(x=>{x.classList.toggle('active',x===b);x.setAttribute('aria-pressed',x===b);});render();});
 
 // Plain-language command box: matching tools pop up under the search as you type.
 const paletteEl=$('#palette');
@@ -238,12 +251,19 @@ function clearResults(){outputPreview.reset();outputFiles=[];$('#sticky-download
 function open(id){if(busy)return;active=tools.find(t=>t[0]===id);files=[];pagePreview.reset();clearResults();$('#toolTitle').textContent=active[1];$('#toolDesc').textContent=active[2];$('#files').value='';$('#files').accept=id==='images'?'image/jpeg,image/png':'application/pdf';$('#files').multiple=['merge','images','compress'].includes(id);$('#settings').innerHTML=settings(id);setupTool(id);extrasToken++;$('#run').textContent=active[1]+' ↗';renderFiles();document.body.classList.add('workspace-open');document.querySelectorAll('[data-workspace-tool]').forEach(button=>{const selected=button.dataset.workspaceTool===id;button.classList.toggle('active',selected);if(selected)button.setAttribute('aria-current','page');else button.removeAttribute('aria-current');});if(!dialog.open)dialog.showModal();$('#workspace-tools .active')?.scrollIntoView({block:'nearest',inline:'center'});}
 function settings(id){if(id==='sheets')return sheetControls();if(['split','extract','remove'].includes(id))return `<label>${id==='remove'?'Pages to remove':'Pages to include'}<input id="pages" placeholder="e.g. 1, 3-5" value="1"><small>Page numbers start at 1. Separate ranges with commas.</small></label>`+(id==='split'?'<label>Output<select id="splitMode"><option value="range">One PDF with selected pages</option><option value="individual">Separate PDF for each selected page (ZIP)</option></select></label>'+sheetControls(true):'');if(id==='rotate')return '<label>Rotate all pages<select id="angle"><option value="90">90° clockwise</option><option value="180">180°</option><option value="270">90° counterclockwise</option></select></label>';if(id==='watermark')return `<label>Watermark type<select id="watermarkType" aria-label="Watermark type"><option value="text">Text</option><option value="image">Image (PNG/JPG)</option></select></label><div id="imageWatermarkFields" hidden><label>Watermark image<input id="watermarkImage" type="file" accept="image/png,image/jpeg"></label><label>Image width (% of page)<input id="watermarkWidth" type="number" min="5" max="80" value="30"></label><small>Maximum 5 MB. Position and opacity below apply to the image. Use the finished PDF preview to inspect it.</small></div><label id="watermarkTextLabel">Watermark text<input id="text" maxlength="80" placeholder="e.g. CONFIDENTIAL" value="CONFIDENTIAL"><small>Latin text supported. Applied to every page; long text scales down to fit.</small></label><div class="watermark-controls"><label>Position<select id="watermarkPosition" aria-label="Position"><option value="center">Center</option><option value="top-left">Top left</option><option value="top-center">Top center</option><option value="top-right">Top right</option><option value="middle-left">Middle left</option><option value="middle-right">Middle right</option><option value="bottom-left">Bottom left</option><option value="bottom-center">Bottom center</option><option value="bottom-right">Bottom right</option></select></label><label>Text size (pt)<input id="watermarkSize" type="number" min="8" max="120" value="48"></label><label>Color<input id="watermarkColor" type="color" value="#191919"></label><label>Opacity (%)<input id="watermarkOpacity" type="number" min="5" max="100" value="25"></label></div><p class="watermark-help">Position follows the visible page, including rotated pages. Changing settings clears the previous download.</p>`;if(id==='compress')return '<p class="batch-help">Select multiple PDFs to compress them separately with the same settings. Download results together as a ZIP. Up to 50 files / 200 MB total.</p><label>Compression level<select id="quality"><option value="lossless">Lossless — preserve text and vectors</option><option value="balanced">Balanced — convert pages to JPEG images</option><option value="strong">Strong — lower-resolution JPEG images</option></select><small>Lossless savings depend on the original file. Image modes remove selectable text, forms, and links. Already optimized PDFs may not shrink.</small></label><label>Target size in MB (optional)<input id="targetSize" type="number" min="0.05" step="0.1" inputmode="decimal" placeholder="No target"><small>With a target, Paperwork tries lossless first, then turns pages into lower-quality images until the file fits. The level above is ignored.</small></label>';if(id==='numbers')return '<div class="watermark-controls"><label>Position<select id="numberPosition"><option value="bottom-center">Bottom center</option><option value="bottom-right">Bottom right</option><option value="bottom-left">Bottom left</option><option value="top-center">Top center</option><option value="top-right">Top right</option><option value="top-left">Top left</option></select></label><label>Format<select id="numberFormat"><option value="{n} / {total}">1 / 12</option><option value="{n}">1</option><option value="Page {n}">Page 1</option><option value="Page {n} of {total}">Page 1 of 12</option><option value="- {n} -">- 1 -</option></select></label><label>Start at<input id="numberStart" type="number" min="1" max="99999" value="1"></label><label>Size (pt)<input id="numberSize" type="number" min="6" max="36" value="11"></label></div><label class="check-label"><input id="numberSkipFirst" type="checkbox"> Leave the first page (cover) unnumbered</label>';if(id==='sign')return '<label>Signature<select id="signMode"><option value="draw">Draw it</option><option value="type">Type it</option><option value="upload">Upload a picture</option></select></label><div id="signDraw"><canvas id="signPad" class="sign-pad" aria-label="Signature pad: draw with a mouse, pen or finger"></canvas><div class="sign-pad-actions"><button type="button" id="signClear">Clear</button></div></div><div id="signType" hidden><label>Your name<input id="signName" autocomplete="name" placeholder="e.g. Asha Rao"></label></div><div id="signUpload" hidden><label>Signature picture<input id="signImage" type="file" accept="image/png,image/jpeg"><small>A PNG with a transparent background looks best.</small></label></div><div class="watermark-controls"><label>Ink<select id="signInk"><option value="black">Black</option><option value="blue">Blue</option></select></label><label>Width (% of page)<input id="signWidth" type="number" min="5" max="80" value="30"></label></div><label class="check-label"><input id="signDate" type="checkbox"> Add today’s date below the signature</label><p class="watermark-help">Click a page in the preview to place the signature. Drag it to move it. Place it on as many pages as you need.</p>';
  if(id==='forms')return '<div id="formFields" class="form-fields"><p class="watermark-help">Add a PDF to see its fields.</p></div><label class="check-label"><input id="formFlatten" type="checkbox"> Lock the answers so they can’t be changed</label>';
- if(id==='crop')return '<div class="watermark-controls"><label>Top (mm)<input id="cropTop" type="number" min="0" max="500" step="0.5" value="0"></label><label>Bottom (mm)<input id="cropBottom" type="number" min="0" max="500" step="0.5" value="0"></label><label>Left (mm)<input id="cropLeft" type="number" min="0" max="500" step="0.5" value="0"></label><label>Right (mm)<input id="cropRight" type="number" min="0" max="500" step="0.5" value="0"></label></div><label>Pages to crop<input id="cropPages" placeholder="All pages"><small>Leave empty for every page, or enter e.g. 1, 3-5.</small></label><p class="watermark-help">Drag a box on a page to keep that area. Cropping hides the trimmed area; it is not erased from the file, so don’t use it to remove private details.</p>';
+ if(id==='crop'){const margin=side=>`<label>${side} (mm)<input id="crop${side}" type="number" min="0" max="500" step="0.5" value="0"></label>`;return `<p class="watermark-help">Drag the edges or corners of the box on the page. Everything outside it is trimmed. The same trim applies to every page unless you choose pages below.</p><button type="button" id="cropReset" class="crop-reset">Reset to full page</button><label>Pages to crop<input id="cropPages" placeholder="All pages"><small>Leave empty for every page, or enter e.g. 1, 3-5.</small></label><details id="cropExact" class="crop-exact"><summary>Type exact margins instead</summary><div class="watermark-controls">${['Top','Bottom','Left','Right'].map(margin).join('')}</div></details><p class="watermark-help">Cropping hides the trimmed area; it is not erased from the file. To remove private details, use Redact PDF.</p>`;}
+ if(id==='redact')return '<p class="watermark-help">Drag a box over names, numbers or anything else private. Boxes look see-through here so you can check them; they are solid black in the finished PDF.</p><p class="watermark-help">Pages with a box are saved as pictures, so the covered text is gone for good and nothing on those pages can be selected. Other pages keep their text. Bookmarks, attachments and document properties are left out, and form fields can no longer be filled in.</p>';
+ if(id==='addtext')return '<label>Text<textarea id="addText" rows="3" placeholder="Type here"></textarea><small>Latin characters only. Click a page to place it, or click text you already placed to change it.</small></label><div class="watermark-controls"><label>Text size (pt)<input id="addTextSize" type="number" min="6" max="120" value="14"></label><label>Color<input id="addTextColor" type="color" value="#191919"></label></div>';
+ if(id==='headers'){const align=name=>`<label>${name} position<select id="${name.toLowerCase()}Align"><option value="left">Left</option><option value="center" selected>Center</option><option value="right">Right</option></select></label>`;return `<label>Header<input id="headerText" maxlength="120" value="{file}"></label><label>Footer<input id="footerText" maxlength="120" placeholder="e.g. Page {page} of {total}"><small>Use {file} for the file name, {date} for today’s date, {page} for the page number and {total} for the page count. Latin characters only.</small></label><div class="watermark-controls">${align('Header')}${align('Footer')}<label>Size (pt)<input id="headerSize" type="number" min="6" max="36" value="10"></label></div><label class="check-label"><input id="headerSkipFirst" type="checkbox"> Leave the first page (cover) as it is</label>`;}
+ if(id==='grayscale')return '<label>Quality<select id="grayQuality"><option value="standard">Standard: smaller file</option><option value="high">High: sharper print</option></select><small>Pages become pictures, so text can no longer be selected and links and forms stop working.</small></label>';
+ if(id==='totext')return '<label class="check-label"><input id="textLabels" type="checkbox" checked> Mark where each page starts</label><p class="watermark-help">Reads the text already in the PDF. Scanned pages are pictures and have none, so they are listed after you run it.</p>';
+ if(id==='resize')return '<label>Paper size<select id="resizePaper"><option value="a4">A4</option><option value="letter">Letter</option><option value="legal">Legal</option><option value="a3">A3</option><option value="a5">A5</option></select></label><label>Orientation<select id="resizeOrientation"><option value="auto">Auto: keep each page’s direction</option><option value="portrait">Portrait</option><option value="landscape">Landscape</option></select></label><label>Margin (mm)<input id="resizeMargin" type="number" min="0" max="50" value="0"><small>Pages are scaled to fit and centered, never stretched.</small></label>';
  if(id==='metadata')return metadataControls();
  if(id==='images')return '<label>Page size<select id="pageSize"><option value="a4">A4 · fit image to page</option><option value="original">Match image dimensions</option></select></label>';return '';}
 let signPad,extrasToken=0;
 function setupTool(id){
  signPad?.dispose();signPad=null;
+ if(id==='crop')$('#cropReset').onclick=()=>{for(const side of ['Top','Right','Bottom','Left'])$('#crop'+side).value='0';settingsChanged();};
  if(id==='sign')signPad=createSignPad({onChange:value=>{const had=hasResult();clearResults();noteDiscardedResult(had);pagePreview.setSignature(value);updateRun();}});
 }
 // Read what the settings panel needs from the chosen PDF: its form fields or its properties.
@@ -265,7 +285,8 @@ function add(incoming){if(busy)return;clearResults();const valid=[];for(const f 
 }else files=['merge','images'].includes(active[0])?[...files,...valid]:valid.slice(0,1);renderFiles();pagePreview.load(files[0],active[0]);loadExtras(files[0]);}
 $('#files').onchange=e=>add(e.target.files);const zone=$('#dropzone');zone.ondragover=e=>{e.preventDefault();zone.classList.add('drag');};zone.ondragleave=()=>zone.classList.remove('drag');zone.ondrop=e=>{e.preventDefault();e.stopPropagation();dragCounter=0;if(globalDragOverlay)globalDragOverlay.hidden=true;zone.classList.remove('drag');add(e.dataTransfer.files);};$('#close').onclick=()=>{if(!busy)dialog.close();};dialog.oncancel=e=>{if(busy)e.preventDefault();};dialog.addEventListener('close',()=>{document.body.classList.remove('workspace-open');pagePreview.reset();outputPreview.reset();});
 let dependencies;async function libs(){if(!dependencies)dependencies=Promise.all([import('./vendor/pdf-lib.js'),import('./vendor/pdf.mjs'),import('./vendor/fflate.js')]).then(([_,pdfjs,zip])=>{pdfjs.GlobalWorkerOptions.workerSrc='./vendor/pdf.worker.mjs';return {pdf:window.PDFLib,pdfjs,zip};}).catch(e=>{dependencies=null;throw new Error('PDF libraries could not load. Run npm install and npm run build first.');});return dependencies;}
-async function raster(bytes,pdfjs,scale,onPage){const doc=await pdfjs.getDocument({data:bytes.slice()}).promise;try{for(let n=1;n<=doc.numPages;n++){const page=await doc.getPage(n),view=page.getViewport({scale}),canvas=document.createElement('canvas');canvas.width=Math.ceil(view.width);canvas.height=Math.ceil(view.height);await page.render({canvasContext:canvas.getContext('2d'),viewport:view,background:'white'}).promise;await onPage(canvas,n,view);canvas.width=0;canvas.height=0;}}finally{await doc.destroy();}}
+async function drawPage(doc,n,scale){const page=await doc.getPage(n),view=page.getViewport({scale}),canvas=document.createElement('canvas');canvas.width=Math.ceil(view.width);canvas.height=Math.ceil(view.height);await page.render({canvasContext:canvas.getContext('2d'),viewport:view,background:'white'}).promise;return {canvas,view};}
+async function raster(bytes,pdfjs,scale,onPage){const doc=await pdfjs.getDocument({data:bytes.slice()}).promise;try{for(let n=1;n<=doc.numPages;n++){const {canvas,view}=await drawPage(doc,n,scale);await onPage(canvas,n,view);canvas.width=0;canvas.height=0;}}finally{await doc.destroy();}}
 function jpeg(canvas,quality){return new Promise((resolve,reject)=>canvas.toBlob(async b=>b?resolve(new Uint8Array(await b.arrayBuffer())):reject(new Error('Could not render this page.')),'image/jpeg',quality));}
 function offerOutputPreview(entries){
  outputFiles=entries;outputPreview.set(entries);
@@ -275,7 +296,7 @@ function offerOutputPreview(entries){
  outputPreview.open();
 }
 // Hand a finished PDF straight to the next tool, without a download/upload round trip.
-const CHAIN_PRIMARY=['compress','watermark','numbers','organize','merge'],CHAIN_MORE=['sign','forms','crop','metadata','rotate','extract','remove','split','sheets','jpg'];
+const CHAIN_PRIMARY=['compress','watermark','numbers','organize','merge'],CHAIN_MORE=['redact','addtext','headers','resize','grayscale','totext','sign','forms','crop','metadata','rotate','extract','remove','split','sheets','jpg'];
 function offerChain(bytes,name){
  $('#chain')?.remove();
  const current=active[0],box=document.createElement('div');box.id='chain';box.className='chain';
@@ -287,12 +308,42 @@ function offerChain(bytes,name){
  more.onchange=()=>{if(more.value)go(more.value);};box.append(more);
  $('#result').append(box);
 }
-function download(bytes,name,type='application/pdf',{unchanged=false}={}){if(type==='application/pdf')offerOutputPreview([{name,bytes}]);const link=document.createElement('a');const url=URL.createObjectURL(new Blob([bytes],{type}));urls.push(url);link.href=url;link.download=name;link.textContent=`Download ${name} · ${format(bytes.length)}`;if(!$('#result .result-success-badge')){const badge=document.createElement('div');badge.className='result-success-badge'+(unchanged?' is-neutral':'');badge.setAttribute('role','status');if(unchanged)badge.textContent='No saving at this setting. Your original is unchanged.';else badge.innerHTML='<span class="badge-icon" aria-hidden="true">✓</span> Document processed successfully';$('#result').prepend(badge);}$('#result').append(link);const sticky=$('#sticky-download');sticky.href=url;sticky.download=name;sticky.textContent=type==='application/zip'?'Download ZIP ↓':'Download PDF ↓';sticky.hidden=false;if(type==='application/pdf')offerChain(bytes,name);}
+function download(bytes,name,type='application/pdf',{unchanged=false}={}){if(type==='application/pdf')offerOutputPreview([{name,bytes}]);const link=document.createElement('a');const url=URL.createObjectURL(new Blob([bytes],{type}));urls.push(url);link.href=url;link.download=name;link.textContent=`Download ${name} · ${format(bytes.length)}`;if(!$('#result .result-success-badge')){const badge=document.createElement('div');badge.className='result-success-badge'+(unchanged?' is-neutral':'');badge.setAttribute('role','status');if(unchanged)badge.textContent='No saving at this setting. Your original is unchanged.';else badge.innerHTML='<span class="badge-icon" aria-hidden="true">✓</span> Document processed successfully';$('#result').prepend(badge);}$('#result').append(link);const sticky=$('#sticky-download');sticky.href=url;sticky.download=name;sticky.textContent=type==='application/zip'?'Download ZIP ↓':type==='text/plain'?'Download text ↓':'Download PDF ↓';sticky.hidden=false;if(type==='application/pdf')offerChain(bytes,name);}
 
-async function rasterCompress(bytes,{pdf,pdfjs},scale,quality,onPage){
+// The boxes are painted before the page becomes a JPEG, so the covered pixels never reach the file.
+async function redact(bytes,{pdf,pdfjs},boxes){
+ const doc=await pdfjs.getDocument({data:bytes.slice()}).promise;
+ try{
+  return await redactPdf(pdf,bytes,{pages:[...new Set(boxes.map(box=>box.page))],rasterize:async index=>{
+   $('#progress span').textContent=`Working on page ${index+1}…`;
+   const base=(await doc.getPage(index+1)).getViewport({scale:1}),scale=Math.min(2,5000/Math.max(base.width,base.height)),{canvas}=await drawPage(doc,index+1,scale);
+   paintBoxes(canvas.getContext('2d'),boxes.filter(box=>box.page===index),base.width*scale,base.height*scale);
+   const image=await jpeg(canvas,.85);canvas.width=canvas.height=0;return {bytes:image,width:base.width,height:base.height};
+  }});
+ }finally{await doc.destroy();}
+}
+function toGray(canvas){
+ const context=canvas.getContext('2d'),image=context.getImageData(0,0,canvas.width,canvas.height),{data}=image;
+ for(let i=0;i<data.length;i+=4)data[i]=data[i+1]=data[i+2]=.299*data[i]+.587*data[i+1]+.114*data[i+2];
+ context.putImageData(image,0,0);
+}
+async function exportText(bytes,pdfjs,base){
+ const doc=await pdfjs.getDocument({data:bytes.slice()}).promise,pages=[];
+ try{for(let n=1;n<=doc.numPages;n++)pages.push(textFromItems((await (await doc.getPage(n)).getTextContent()).items));}finally{await doc.destroy();}
+ const empty=pages.flatMap((text,index)=>text?[]:[index+1]);
+ if(empty.length===pages.length)throw new Error('There is no text in this PDF. Its pages are probably scans, which are pictures of text. Reading those needs OCR, which Paperwork doesn’t have yet.');
+ const text=joinPages(pages,{labels:$('#textLabels').checked});
+ download(new TextEncoder().encode(text),`${base}.txt`,'text/plain');
+ if(empty.length){const note=document.createElement('p');note.className='text-note';note.textContent=`No text on page${empty.length===1?'':'s'} ${empty.join(', ')}. ${empty.length===1?'It is':'They are'} blank or scanned.`;$('#result').append(note);}
+ const copy=document.createElement('button');copy.type='button';copy.id='copy-text';copy.textContent='Copy text';
+ copy.onclick=async()=>{try{await navigator.clipboard.writeText(text);copy.textContent='Copied';}catch{view.focus();view.select();copy.textContent='Selected: press Ctrl+C';}};
+ const view=document.createElement('textarea');view.id='text-output';view.readOnly=true;view.value=text;view.setAttribute('aria-label','Text from the PDF');
+ $('#result').append(copy,view);
+}
+async function rasterCompress(bytes,{pdf,pdfjs},scale,quality,onPage,edit){
  const doc=await pdf.PDFDocument.create();
  await raster(bytes,pdfjs,scale,async(canvas,n,view)=>{
-  onPage(n);
+  onPage(n);edit?.(canvas);
   const image=await doc.embedJpg(await jpeg(canvas,quality));
   const page=doc.addPage([view.width/scale,view.height/scale]);
   page.drawImage(image,{x:0,y:0,width:page.getWidth(),height:page.getHeight()});
@@ -416,13 +467,26 @@ $('#run').onclick=async()=>{
    const range=$('#cropPages').value.trim(),count=(await pdf.PDFDocument.load(bytes[0])).getPageCount();
    let pages;if(range){try{pages=parsePages(range,count);}catch(error){throw new Error(`Pages to crop: ${error.message}`);}}
    out=await cropPdf(pdf,bytes[0],{margins,pages});
+  }else if(id==='redact'){
+   out=await redact(bytes[0],libraries,pagePreview.boxes);
+  }else if(id==='addtext'){
+   out=await addTextPdf(pdf,bytes[0],{items:pagePreview.texts});
+  }else if(id==='headers'){
+   out=await headerPdf(pdf,bytes[0],readHeaderSettings(),{file:base,date:signDate()});
+  }else if(id==='resize'){
+   out=await resizePdf(pdf,bytes[0],readResizeSettings());
+  }else if(id==='grayscale'){
+   const high=$('#grayQuality').value==='high';await pdf.PDFDocument.load(bytes[0]);
+   out=await rasterCompress(bytes[0],libraries,high?2.5:1.5,high?.88:.75,page=>{$('#progress span').textContent=`Working on page ${page}…`;},toGray);
+  }else if(id==='totext'){
+   await exportText(bytes[0],pdfjs,base);
   }else if(id==='metadata'){
    out=await writeMetadata(pdf,bytes[0],readMetadataForm());
   }else if(id==='watermark'&&$('#watermarkType').value==='image'){
    const image=$('#watermarkImage').files[0];if(!image)throw new Error('Choose a PNG or JPG watermark image.');if(image.size>5*1024*1024)throw new Error('Watermark images must be 5 MB or smaller.');
    out=await watermarkImage(pdf,bytes[0],{imageBytes:new Uint8Array(await image.arrayBuffer()),imageType:/\.png$/i.test(image.name)?'png':'jpg',widthPercent:$('#watermarkWidth').value,position:$('#watermarkPosition').value,opacity:Number($('#watermarkOpacity').value)/100});
   }else out=await transform(pdf,id,bytes,{pages:$('#pages')?.value,angle:$('#angle')?.value,text:$('#text')?.value,position:$('#watermarkPosition')?.value,size:$('#watermarkSize')?.value,opacity:$('#watermarkOpacity')?Number($('#watermarkOpacity').value)/100:undefined,color:$('#watermarkColor')?.value,layout:pagePreview.layout,...(id==='numbers'?readNumberOptions():{})});
-  if(out)download(out,`${base}-${{sign:'signed',forms:'filled',crop:'cropped',metadata:'properties'}[id]||id}.pdf`);
+  if(out)download(out,`${base}-${{sign:'signed',forms:'filled',crop:'cropped',metadata:'properties',redact:'redacted',addtext:'with-text',headers:'with-header',resize:'resized'}[id]||id}.pdf`);
   $('#result').hidden=false;
  }catch(e){
   $('#error').textContent=/encrypt|password/i.test(e.message)?'This PDF is password protected. Open it in a PDF reader, remove the password, then add the unlocked copy.':e.message||'Could not process this document. Try another PDF.';
@@ -434,7 +498,7 @@ $('#run').onclick=async()=>{
 };
 
 for(const tool of tools){
- const button=document.createElement('button');button.type='button';button.dataset.workspaceTool=tool[0];button.textContent=`${tool[4]}  ${tool[1]}`;
+ const button=document.createElement('button');button.type='button';button.dataset.workspaceTool=tool[0];button.textContent=tool[1];
  button.onclick=()=>{if(busy||active?.[0]===tool[0])return;const had=hasResult(),retained=files.filter(file=>tool[0]==='images'?/\.(png|jpe?g)$/i.test(file.name):/\.pdf$/i.test(file.name));open(tool[0]);if(retained.length)add(retained);if(had)$('#notice').textContent='Switched tools, so the previous result was cleared. Use “Continue with” on a result to carry it into the next tool.';};
  $('#workspace-tools').append(button);
 }

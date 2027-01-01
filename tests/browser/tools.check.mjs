@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 const doc=await PDFDocument.create();doc.addPage([300,400]);doc.addPage([400,500]);await writeFile('/tmp/paperwork-fixture.pdf',await doc.save());
 const browser=await launch();
 const page=await browser.newPage({viewport:{width:1440,height:1100}});const errors=[];page.on('pageerror',e=>errors.push(e.message));await page.goto('http://localhost:5173/app.html');await page.screenshot({path:'/tmp/paperwork-desktop.png',fullPage:true});
-assert.equal(await page.locator('.card').count(),16);
+assert.equal(await page.locator('.card').count(),22);
 for(const tool of ['extract','split','remove','rotate','watermark','numbers','compress','merge','images','jpg']){
  await page.locator(`[data-tool="${tool}"]`).click();
  if(tool==='images') {await page.locator('#files').setInputFiles({name:'image.png',mimeType:'image/png',buffer:await page.screenshot()});}

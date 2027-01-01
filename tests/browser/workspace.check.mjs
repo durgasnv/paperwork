@@ -13,10 +13,10 @@ try{
   if(width===1440)await page.screenshot({path:'/tmp/paperwork-dashboard-desktop.png',fullPage:true});
   if(width===390)await page.screenshot({path:'/tmp/paperwork-dashboard-mobile.png',fullPage:true});
  }
- await page.locator('[data-filter="Organize"]').click();assert.equal(await page.locator('.card').count(),6);
+ await page.locator('[data-filter="Organize"]').click();assert.equal(await page.locator('.card').count(),7);
  await page.locator('#search').fill('watermark');assert.equal(await page.locator('#empty').isVisible(),true);
  await page.locator('[data-filter="All tools"]').click();assert.equal(await page.locator('.card').count(),1);
- await page.locator('#search').fill('');assert.equal(await page.locator('.card').count(),16);
+ await page.locator('#search').fill('');assert.equal(await page.locator('.card').count(),22);
  await page.locator('#search').fill('turn pages upside down');await page.locator('#search-results [data-index="0"]').waitFor();
  assert.match(await page.locator('#search-results [data-index="0"]').textContent(),/Rotate PDF/);
  await page.locator('#search').press('Enter');assert.equal(await page.locator('#toolTitle').textContent(),'Rotate PDF');assert.equal(await page.locator('#angle').inputValue(),'180');await page.locator('#close').click();
