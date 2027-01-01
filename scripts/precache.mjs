@@ -4,7 +4,7 @@ import {createHash} from 'node:crypto';
 import {join,relative,sep} from 'node:path';
 import {pathToFileURL} from 'node:url';
 
-const skip=/(^sw\.js$|\.LICENSE|LICENSE\.md$|\.md$)/;
+const skip=/(^sw\.js$|^_headers$|\.LICENSE|LICENSE\.md$|\.md$)/;
 
 async function walk(dir){
  const out=[];
